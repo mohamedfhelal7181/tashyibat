@@ -1,33 +1,20 @@
 {
+ "id": "/tashyibat/",
  "name": "تشطيباتي — إدارة مشاريع التشطيب",
  "short_name": "تشطيباتي",
  "description": "تطبيق مقاول التشطيبات: مشاريع، مراحل، دفعات، صور، وتقرير للعميل — يشتغل من غير نت.",
  "lang": "ar",
  "dir": "rtl",
- "start_url": "./index.html",
- "scope": "./",
+ "start_url": "/tashyibat/",
+ "scope": "/tashyibat/",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#eef2f6",
  "theme_color": "#0f766e",
+ "prefer_related_applications": false,
  "icons": [
-  {
-   "src": "icon-192.png",
-   "sizes": "192x192",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "icon-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "icon-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "maskable"
-  }
+  {"src": "/tashyibat/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "/tashyibat/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+  {"src": "/tashyibat/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
  ]
 }
