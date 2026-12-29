@@ -1858,8 +1858,19 @@ function clientHTML(d){
   h+='</main>';
   return h;
 }
+var CLIENTKEY='tashyibat.client.v1';
+function clientRemember(p){
+  try{localStorage.setItem(CLIENTKEY,String(p))}catch(e){}
+}
+function clientRemembered(){
+  try{return localStorage.getItem(CLIENTKEY)||null}catch(e){return null}
+}
+function clientForget(){
+  try{localStorage.removeItem(CLIENTKEY)}catch(e){}
+}
 function clientBoot(){
   document.body.classList.add('cmode');
+  if(CLIENT)clientRemember(CLIENT);
   var root=el('app');
   unpackClient(CLIENT).then(function(d){
     if(!d||!d.n)throw new Error('bad');
@@ -2806,6 +2817,10 @@ window.addEventListener('hashchange',function(){if(CLIENT)return;ROUTE=parseHash
 /* ============ بدء ============ */
 function boot(){
   if(CLIENT){clientBoot();return}
+  /* جهاز العميل: لو الجهاز ده اتفتح عليه لينك عميل قبل كده، ومالكوش خزنة
+     (يعني مش جهاز المقاول)، بيفضل بيفتح على شاشة العميل من غير PIN. */
+  if(!readEnv()){var _cp=clientRemembered();if(_cp){CLIENT=_cp;clientBoot();return}}
+  else{clientForget()}
   if(!ENV.quickLock){
     /* مفيش تخزين أو مش secure: شغل في الذاكرة، من غير PIN */
     A.unlocked=true;A.dek=null;A.env=null;
