@@ -1,4 +1,4 @@
-var C='tashyibat-v8';
+var C='tashyibat-v9';
 var S='/tashyibat/index.html';
 var F=['/tashyibat/',S,'/tashyibat/manifest.webmanifest','/tashyibat/icon-192.png','/tashyibat/icon-512.png','/tashyibat/icon-180.png'];
 self.addEventListener('install',function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return Promise.all(F.map(function(u){return c.add(new Request(u,{cache:'reload'})).catch(function(){})}))}))});
