@@ -1727,15 +1727,39 @@ function _d1(n){
 }
 function _st(s){return s==='خلصت'?2:(s==='جارية'?1:0)}
 function _sti(n){return n===2?'خلصت':(n===1?'جارية':'لم تبدأ')}
+function _vi(out,n){n=Math.max(0,Math.round(n));while(n>=0x80){out.push((n&0x7f)|0x80);n>>=7}out.push(n)}
+function _zz(n){n=Math.round(n);return n<0?(-n*2-1):(n*2)}
+function _uz(n){return (n&1)?-((n+1)>>1):(n>>1)}
+function _us(out,str){
+  var b=new TextEncoder().encode(String(str==null?'':str));
+  _vi(out,b.length);
+  for(var i=0;i<b.length;i++)out.push(b[i]);
+}
 function clientPayload(p){
-  var s=clientSnapshot(p);
-  var ph=(s.phases||[]).map(function(x){
-    var i=PHASES.indexOf(x.name);
-    return [i<0?99:i,_st(x.status),x.done,x.total,_d0(x.from),_d0(x.to)];
-  });
-  var nd=s.nextDue?[Math.round(s.nextDue.amount),_d0(s.nextDue.date),s.nextDue.label||'دفعة',s.nextDue.late?1:0]:0;
-  return [1,s.name||'',s.client||'',_d0(s.date),Math.round(s.pct),
-    Math.round(s.money.contract),Math.round(s.money.paid),nd,ph];
+  var s=clientSnapshot(p),dd=_d0(s.date),o=[1];
+  _vi(o,Math.round(s.pct));
+  _vi(o,Math.round(s.money.contract));
+  _vi(o,Math.round(s.money.paid));
+  _vi(o,dd);
+  var nd=s.nextDue;
+  if(nd){
+    _vi(o,1);_vi(o,Math.round(nd.amount));_vi(o,_d0(nd.date));o.push(nd.late?1:0);
+    _us(o,nd.label||'');
+  }else _vi(o,0);
+  _us(o,s.name||'');
+  _us(o,s.client||'');
+  var ph=s.phases||[];
+  o.push(ph.length);
+  for(var i=0;i<ph.length;i++){
+    var x=ph[i],idx=PHASES.indexOf(x.name);
+    if(idx<0)idx=15;
+    o.push((idx&0x0f)|((_st(x.status)&0x03)<<4));
+    _vi(o,x.done);_vi(o,x.total);
+    var f=_d0(x.from),t=_d0(x.to);
+    _vi(o,f?_zz(f-dd)+1:0);
+    _vi(o,t?_zz(t-dd)+1:0);
+  }
+  return new Uint8Array(o);
 }
 function b64u(bytes){
   var out='',CH=0x8000;
@@ -1749,15 +1773,38 @@ function b64uToBytes(str){
   for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
   return a;
 }
-function packClient(obj){
-  var json=JSON.stringify(obj);
-  var raw=function(){return 'r'+b64u(new TextEncoder().encode(json))};
+function packClient(bytes){
+  var raw=function(){return 'r'+b64u(bytes)};
   if(typeof CompressionStream!=='function')return Promise.resolve(raw());
   try{
     var cs=new CompressionStream('deflate-raw');
-    var st=new Blob([new TextEncoder().encode(json)]).stream().pipeThrough(cs);
-    return new Response(st).arrayBuffer().then(function(ab){return 'z'+b64u(new Uint8Array(ab))},raw);
+    var st=new Blob([bytes]).stream().pipeThrough(cs);
+    return new Response(st).arrayBuffer().then(function(ab){
+      var z=new Uint8Array(ab);
+      return (z.length<bytes.length)?('z'+b64u(z)):raw();
+    },raw);
   }catch(e){return Promise.resolve(raw())}
+}
+function _rdBin(bytes){
+  var i=0;
+  function vi(){var n=0,sh=0,b;do{b=bytes[i++];n|=(b&0x7f)<<sh;sh+=7}while(b&0x80);return n}
+  function us(){var l=vi(),s='';if(l>0){s=new TextDecoder().decode(bytes.subarray(i,i+l));i+=l}return s}
+  i++; /* version */
+  var pct=vi(),contract=vi(),paid=vi(),dd=vi();
+  var has=vi(),next=null;
+  if(has){
+    var a=vi(),dt=vi(),late=bytes[i++],lab=us();
+    next={amount:a,date:_d1(dt),label:lab,late:!!late};
+  }
+  var name=us(),client=us();
+  var n=bytes[i++],ph=[];
+  for(var k=0;k<n;k++){
+    var b=bytes[i++],idx=b&0x0f,st=(b>>4)&0x03;
+    var done=vi(),total=vi(),fv=vi(),tv=vi();
+    ph.push({name:PHASES[idx]||('مرحلة '+(idx+1)),status:_sti(st),done:done,total:total,
+      from:fv?_d1(dd+_uz(fv-1)):'',to:tv?_d1(dd+_uz(tv-1)):''});
+  }
+  return {name:name,client:client,date:_d1(dd),pct:pct,contract:contract,paid:paid,nextDue:next,phases:ph};
 }
 function unpackClient(p){
   return new Promise(function(res,rej){
@@ -1765,12 +1812,24 @@ function unpackClient(p){
     if(!body)return rej(new Error('empty'));
     var bytes;
     try{bytes=b64uToBytes(body)}catch(e){return rej(e)}
-    if(kind==='r'){try{return res(JSON.parse(new TextDecoder().decode(bytes)))}catch(e){return rej(e)}}
+    var fromBytes=function(b){
+      var txt;
+      try{txt=new TextDecoder().decode(b)}catch(e){}
+      if(txt){
+        var t=txt.replace(/^\uFEFF/,'').trim();
+        if(t.charAt(0)==='['||t.charAt(0)==='{'){
+          try{return res(JSON.parse(t))}catch(e){}
+        }
+      }
+      try{res(_rdBin(b))}catch(e){rej(e)}
+    };
+    if(kind==='r'){return fromBytes(bytes)}
     if(kind!=='z')return rej(new Error('kind'));
     if(typeof DecompressionStream!=='function')return rej(new Error('nodecomp'));
     try{
       var ds=new DecompressionStream('deflate-raw');
-      new Response(new Blob([bytes]).stream().pipeThrough(ds)).text().then(function(t){res(JSON.parse(t))},rej);
+      new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer()
+        .then(function(ab){fromBytes(new Uint8Array(ab))},rej);
     }catch(e){rej(e)}
   });
 }
@@ -1778,9 +1837,9 @@ function clientBase(){
   var o='',p='';
   try{o=location.origin||'';p=location.pathname||''}catch(e){}
   if(/^https:\/\//.test(o)&&/tashyibat/i.test(o+p)){
-    return o+p.replace(/index\.html$/i,'').replace(/\/+$/,'')+'/index.html';
+    return o+'/'+p.replace(/^\/+/,'').replace(/index\.html$/i,'').replace(/\/+$/,'')+'/';
   }
-  return 'https://mohamedfhelal7181.github.io/tashyibat/index.html';
+  return 'https://mohamedfhelal7181.github.io/tashyibat/';
 }
 function clientLink(p){
   return packClient(clientPayload(p)).then(function(enc){return clientBase()+'#c='+enc});
@@ -1819,6 +1878,7 @@ function clientChip(st){
 }
 /* بيقرا الشكل المضغوط الجديد، ولو اللينك قديم (نسخة 1) بيقراه كمان */
 function clientModel(d){
+  if(d&&typeof d==='object'&&!Array.isArray(d)&&typeof d.contract==='number'&&Array.isArray(d.phases))return d;
   if(Array.isArray(d)){
     var nd=d[7]&&d[7][0]!==undefined?{amount:d[7][0],date:_d1(d[7][1]),label:d[7][2]||'دفعة',late:!!d[7][3]}:null;
     return {
@@ -1882,10 +1942,10 @@ function clientBoot(){
   var root=el('app');
   unpackClient(CLIENT).then(function(d){
     if(!d)throw new Error('bad');
-    var nm=Array.isArray(d)?d[1]:(d&&d.n);
-    if(!nm)throw new Error('bad');
-    root.innerHTML=clientHTML(d);
-    try{document.title=nm+' — تقرير مشروع | تشطيباتي'}catch(e){}
+    var m=clientModel(d);
+    if(!m||!m.name)throw new Error('bad');
+    root.innerHTML=clientHTML(m);
+    try{document.title=m.name+' — تقرير مشروع | تشطيباتي'}catch(e){}
   }).catch(function(){
     root.innerHTML='<main class="main"><div class="card"><div class="pname">مفيش تقرير في اللينك ده</div>'+
       '<div class="tiny muted" style="margin-top:6px">اللينك ناقص أو مش مقروء. اطلب من المقاول يبعتلك تاني.</div></div></main>';
