@@ -300,11 +300,25 @@ button,input,select,textarea{font-family:inherit}
 .cbar .chip.ok{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.35)}
 .cclose{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:99px;font-size:10.5px;font-weight:700;padding:6px 12px;-webkit-user-select:none;user-select:none;touch-action:none}
 .cmain{padding-top:12px;padding-bottom:26px}
+
+/* ===== v13: client link ===== */
+.linkbox{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;font-size:11px;direction:ltr;text-align:left;word-break:break-all;max-height:130px;overflow:auto;color:#334155}
+.items{display:flex;flex-wrap:wrap;gap:6px}
+.item{font-size:11.5px;background:#f4f7f9;border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:#334155}
+.chip.todo{background:#eef2f6;color:#475569;border:1px solid #e2e8f0}
+.ctk{font-size:12px;color:#334155;margin-top:6px;padding-inline-start:9px;border-inline-start:2px solid #eef2f6}
+.ctk div{padding:2px 0}
+.ctd{color:var(--muted);font-size:11px}
+body.cmode .nav,body.cmode .offbar,body.cmode .fab{display:none !important}
+body.cmode{padding-bottom:10px}
 </style>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="/tashyibat/manifest.webmanifest">
 <meta name="theme-color" content="#0f766e">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="تشطيباتي">
+<link rel="icon" href="/tashyibat/icon-192.png">
+<link rel="apple-touch-icon" href="/tashyibat/icon-180.png">
 </head>
 <body>
 <div id="app"></div>
@@ -669,6 +683,12 @@ function parseHashStr(str){
   return {screen:'projects'};
 }
 var ROUTE=parseHashStr(location.hash);
+/* ===== وضع العميل (v13): بيتفعّل من اللينك اللي المقاول بيبعته =====
+   اللينك شكله: index.html#c=<بيانات المشروع مضغوطة>. لو موجود، التطبيق بيفتح
+   على شاشة العميل بس، ومش بيلمس أي تخزين ومش بيسأل عن PIN. */
+var CLIENT=null;
+try{var _ch=String(location.hash||'');if(_ch.indexOf('#c=')===0)CLIENT=_ch.slice(3)||null}catch(e){}
+
 function parseHash(){return ROUTE}
 function go(hash){
   ROUTE=parseHashStr(hash);
@@ -676,6 +696,7 @@ function go(hash){
   render(true);
 }
 function render(resetScroll){
+  if(CLIENT)return;
   if(ENV.quickLock&&!A.unlocked){renderLock();return}
   var r=parseHash(),app=el('app'),html='';
   if(r.screen==='project'){
@@ -1687,6 +1708,168 @@ function clientSnapshot(p){
     photos:photosOf(p.id).map(function(x){return {id:x.id,caption:x.caption||'',phase:x.phase||''}})
   };
 }
+/* ============ لينك العميل: الحقول المسموحة (v13) ============
+   كل حقل بيطلع للعميل مكتوب هنا بالاسم. أي حاجة مش مكتوبة هنا مش بتخرج:
+   مفيش تكلفة عمال، مفيش نسبة هدر، مفيش هامش ربح، مفيش مشاريع أو عملاء تانيين. */
+function clientPayload(p){
+  var s=clientSnapshot(p);
+  return {
+    n:s.name, c:s.client, d:s.date, p:s.pct,
+    m:{c:s.money.contract,p:s.money.paid,r:s.money.remaining},
+    nd:s.nextDue?{a:s.nextDue.amount,l:s.nextDue.label,dt:s.nextDue.date,lt:s.nextDue.late?1:0}:null,
+    it:s.items.map(function(x){return {n:x.name,u:x.unit,q:x.qty,f:x.flat?1:0}}),
+    ph:s.phases.map(function(ph){
+      return {n:ph.name,s:ph.status,d:ph.done,t:ph.total,f:ph.from,e:ph.to,
+        tk:ph.tasks.map(function(t){return {n:t.name,s:t.status,st:t.start,en:t.end}})};
+    }),
+    pc:(s.photos||[]).length
+  };
+}
+function b64u(bytes){
+  var out='',CH=0x8000;
+  for(var i=0;i<bytes.length;i+=CH)out+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
+  return btoa(out).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64uToBytes(str){
+  var b=String(str).replace(/-/g,'+').replace(/_/g,'/');
+  while(b.length%4)b+='=';
+  var bin=atob(b),a=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
+  return a;
+}
+function packClient(obj){
+  var json=JSON.stringify(obj);
+  var raw=function(){return 'r'+b64u(new TextEncoder().encode(json))};
+  if(typeof CompressionStream!=='function')return Promise.resolve(raw());
+  try{
+    var cs=new CompressionStream('deflate-raw');
+    var st=new Blob([new TextEncoder().encode(json)]).stream().pipeThrough(cs);
+    return new Response(st).arrayBuffer().then(function(ab){return 'z'+b64u(new Uint8Array(ab))},raw);
+  }catch(e){return Promise.resolve(raw())}
+}
+function unpackClient(p){
+  return new Promise(function(res,rej){
+    var kind=String(p).charAt(0),body=String(p).slice(1);
+    if(!body)return rej(new Error('empty'));
+    var bytes;
+    try{bytes=b64uToBytes(body)}catch(e){return rej(e)}
+    if(kind==='r'){
+      try{return res(JSON.parse(new TextDecoder().decode(bytes)))}catch(e){return rej(e)}
+    }
+    if(kind!=='z')return rej(new Error('kind'));
+    if(typeof DecompressionStream!=='function')return rej(new Error('nodecomp'));
+    try{
+      var ds=new DecompressionStream('deflate-raw');
+      new Response(new Blob([bytes]).stream().pipeThrough(ds)).text()
+        .then(function(t){res(JSON.parse(t))},rej);
+    }catch(e){rej(e)}
+  });
+}
+function clientBase(){
+  var o='',p='';
+  try{o=location.origin||'';p=location.pathname||''}catch(e){}
+  if(/^https:\/\//.test(o)&&/tashyibat/i.test(o+p)){
+    return o+p.replace(/index\.html$/i,'').replace(/\/+$/,'')+'/index.html';
+  }
+  return 'https://mohamedfhelal7181.github.io/tashyibat/index.html';
+}
+function clientLink(p){
+  return packClient(clientPayload(p)).then(function(enc){return clientBase()+'#c='+enc});
+}
+function projById(id){
+  var ps=(S&&S.projects)||[];
+  for(var i=0;i<ps.length;i++)if(ps[i].id===id)return ps[i];
+  return null;
+}
+function openLinkSheet(url,p){
+  var msg='تقرير مشروع '+p.name+' — '+url;
+  var body='<div class="tiny muted">العميل بيفتح نفس التطبيق من اللينك ده، وبيشوف مشروعه بس: المراحل، المنجز، الدفعات، والدفعة الجاية. مفيش أرقام داخلية ولا مشاريع تانية، ومش بيقدر يعدّل حاجة.</div>'+
+    '<div class="linkbox" id="clink">'+esc(url)+'</div>'+
+    '<div class="tiny muted">طول اللينك '+url.length+' حرف.</div>'+
+    '<button class="btn soft" id="clink-copy" type="button">'+IC.copy+' انسخ اللينك</button>';
+  openSheet('لينك العميل',body,function(){
+    try{window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank')}catch(e){}
+    return true;
+  },'ابعته على واتساب');
+  var b=el('clink-copy');
+  if(b)b.onclick=function(){
+    try{navigator.clipboard.writeText(url).then(function(){toast('اللينك اتنسخ')},function(){toast('انسخه من فوق')})}
+    catch(e){toast('انسخه من فوق')}
+  };
+}
+
+/* ============ شاشة العميل اللي بتفتح من اللينك ============ */
+function clientChip(st){
+  if(st==='خلصت')return '<span class="chip ok">خلصت</span>';
+  if(st==='جارية')return '<span class="chip run">جارية</span>';
+  return '<span class="chip todo">لم تبدأ</span>';
+}
+function clientHTML(d){
+  var h='<main class="main">';
+  h+='<div class="card"><div class="pname">'+esc(d.n)+'</div>'+
+     '<div class="pclient">'+(d.c?esc(d.c)+' · ':'')+'تقرير تقدّم — '+fmtDateFull(d.d)+'</div></div>';
+  var pct=Math.max(0,Math.min(100,Math.round(num(d.p))));
+  h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline">'+
+     '<span class="tiny muted">نسبة الإنجاز</span><b class="brand" style="font-size:26px;line-height:1">'+pct+'%</b></div>'+
+     '<div class="bar"><i style="width:'+Math.max(2,pct)+'%"></i></div></div>';
+  var m=d.m||{};
+  h+='<div class="card"><div class="mini three" style="margin-top:0">'+
+     '<div><div class="ml">قيمة المشروع</div><div class="mv">'+fmt(m.c)+'</div></div>'+
+     '<div><div class="ml">المدفوع</div><div class="mv brand">'+fmt(m.p)+'</div></div>'+
+     '<div><div class="ml">الباقي</div><div class="mv amber">'+fmt(m.r)+'</div></div>'+
+     '</div></div>';
+  if(d.nd){
+    h+='<div class="card" style="background:#fff7ed;border-color:#fed7aa">'+
+       '<div class="tiny" style="color:#b45309;font-weight:700">الدفعة الجاية'+(d.nd.lt?' — متأخرة':'')+'</div>'+
+       '<div style="font-size:17px;font-weight:800;color:#92400e;margin-top:3px">'+fmt(d.nd.a)+' ج.م'+
+       (d.nd.dt?' — '+(d.nd.lt?'كانت مستحقة ':'مستحقة ')+fmtDateFull(d.nd.dt):'')+'</div>'+
+       '<div class="tiny muted">'+esc(d.nd.l||'دفعة')+'</div></div>';
+  }
+  if(d.it&&d.it.length){
+    h+='<div class="sec-head"><h2>بنود المشروع</h2></div><div class="card"><div class="items">';
+    d.it.forEach(function(x){
+      h+='<span class="item">'+esc(x.n)+' — '+(x.f?'مقطوعية':fmt(x.q)+' '+esc(x.u||''))+'</span>';
+    });
+    h+='</div></div>';
+  }
+  if(d.ph&&d.ph.length){
+    h+='<div class="sec-head"><h2>المراحل</h2><span class="chip ok">'+d.ph.length+' مرحلة</span></div>';
+    d.ph.forEach(function(ph,i){
+      var pp=ph.t?Math.round(ph.d*100/ph.t):0,dt='';
+      if(ph.f||ph.e){var a=fmtDate(ph.f||ph.e),b=fmtDate(ph.e||ph.f);dt=(a===b?a:a+' — '+b)}
+      h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+
+         '<div style="font-weight:700">'+(i+1)+'. '+esc(ph.n)+'</div>'+clientChip(ph.s)+'</div>'+
+         '<div class="bar"><i style="width:'+Math.max(2,pp)+'%"></i></div>'+
+         '<div class="tiny muted" style="margin-top:5px">'+ph.d+' من '+ph.t+' خلصوا'+(dt?' · '+esc(dt):'')+'</div>';
+      if(ph.tk&&ph.tk.length){
+        h+='<div class="ctk">';
+        ph.tk.forEach(function(t){
+          var dd='';
+          if(t.st||t.en){var a2=fmtDate(t.st||t.en),b2=fmtDate(t.en||t.st);dd=(a2===b2?a2:a2+' — '+b2)}
+          h+='<div>'+esc(t.n)+(dd?' <span class="ctd">('+esc(dd)+')</span>':'')+(t.s&&t.s!=='خلصت'?' <span class="ctd">— '+esc(t.s)+'</span>':'')+'</div>';
+        });
+        h+='</div>';
+      }
+      h+='</div>';
+    });
+  }
+  if(d.pc>0)h+='<div class="card"><div class="tiny muted">فيه '+d.pc+' صورة للشغل في المشروع — المقاول بيبعتها على واتساب.</div></div>';
+  h+='<div class="tiny muted center" style="margin:14px 0 4px">تقرير من تطبيق تشطيباتي — بيتحدّث لما المقاول يبعتلك لينك جديد</div>';
+  h+='</main>';
+  return h;
+}
+function clientBoot(){
+  document.body.classList.add('cmode');
+  var root=el('app');
+  unpackClient(CLIENT).then(function(d){
+    if(!d||!d.n)throw new Error('bad');
+    root.innerHTML=clientHTML(d);
+    try{document.title=(d.n||'')+' — تقرير مشروع | تشطيباتي'}catch(e){}
+  }).catch(function(){
+    root.innerHTML='<main class="main"><div class="card"><div class="pname">مفيش تقرير في اللينك ده</div>'+
+      '<div class="tiny muted" style="margin-top:6px">اللينك ناقص أو مش مقروء. اطلب من المقاول يبعتهولك تاني.</div></div></main>';
+  });
+}
 function clientText(p){
   var s=clientSnapshot(p),L=[];
   L.push('تقرير مشروع: '+s.name);
@@ -1938,6 +2121,8 @@ function viewReport(){
   h+='<div style="height:10px"></div>';
   h+='<button class="btn ghost" data-act="send-wa">'+IC.phone+' أرسل رسالة قصيرة للعميل</button>';
   h+='<div style="height:8px"></div>';
+  h+='<button class="btn" data-act="client-link" data-id="'+p.id+'">'+IC.phone+' ابعت لينك للعميل (واتساب)</button>';
+  h+='<div style="height:8px"></div>';
   h+='<button class="btn ghost" data-act="client-mode" data-id="'+p.id+'">'+IC.eye+' اعرض للعميل (وضع العميل)</button>';
   h+='<div style="height:8px"></div>';
   h+='<button class="btn soft" data-act="download-client" data-id="'+p.id+'">'+IC.dl+' نسخة العميل (HTML) — لو الطباعة مامفتحتش</button>';
@@ -2020,7 +2205,7 @@ function viewSettings(){
       '11. <b>المخططات</b>: تختار ملف المخطط (PDF أو صورة) ويتحفظ مشفّر جوه التطبيق — مش محتاج لينكات.<br>'+
       '12. <b>التقرير</b> فيه «نسخة العميل PDF» — بيطلع تقرير منسّق بالصور والمراحل والدفعات، تحفظه من مربع الطباعة «حفظ كـ PDF» وتبعته للعميل. وفيه كمان «اعرض للعميل» و«رسالة قصيرة». كلهم مفيهمش أي أرقام داخلية.'+
       '</div>';
-  h+='<div class="tiny muted center" style="margin:14px 0 4px">تشطيباتي — نسخة 12.0 (محلي)</div>';
+  h+='<div class="tiny muted center" style="margin:14px 0 4px">تشطيباتي — نسخة 13.0 (محلي)</div>';
   h+='</main>'+nav('settings');
   return h;
 }
@@ -2462,6 +2647,7 @@ function sendWhatsApp(p){
 }
 
 document.addEventListener('click',function(e){
+  if(CLIENT)return;
   var t=e.target.closest('[data-act]');
   if(!t)return;
   var act=t.getAttribute('data-act'),id=t.getAttribute('data-id');
@@ -2516,6 +2702,7 @@ document.addEventListener('click',function(e){
     return;
   }
   if(act==='send-wa'){sendWhatsApp(byId(S.projects,reportPid));return}
+  if(act==='client-link'){var _p=projById(id||reportPid);if(!_p){toast('اختار مشروع الأول');return}toast('بنجهّز اللينك…');clientLink(_p).then(function(u){openLinkSheet(u,_p)}).catch(function(){toast('مش قادر أجهّز اللينك')});return}
   if(act==='client-mode'){closeSheet();go('#/client/'+(id||reportPid));return}
   if(act==='client-pdf'){printClientPDF(byId(S.projects,id||reportPid));return}
   if(act==='download-app'){downloadApp();return}
@@ -2614,10 +2801,11 @@ document.addEventListener('change',function(e){
 document.addEventListener('input',function(e){
   if(e.target&&(e.target.id==='f-qty'||e.target.id==='f-price'||e.target.id==='f-unit'))updItemTotal();
 });
-window.addEventListener('hashchange',function(){ROUTE=parseHashStr(location.hash);render(true)});
+window.addEventListener('hashchange',function(){if(CLIENT)return;ROUTE=parseHashStr(location.hash);render(true)});
 
 /* ============ بدء ============ */
 function boot(){
+  if(CLIENT){clientBoot();return}
   if(!ENV.quickLock){
     /* مفيش تخزين أو مش secure: شغل في الذاكرة، من غير PIN */
     A.unlocked=true;A.dek=null;A.env=null;
@@ -2637,6 +2825,7 @@ function boot(){
   renderLock();
 }
 document.addEventListener('keydown',function(e){
+  if(CLIENT)return;
   if(A.unlocked)return;
   var tag=(document.activeElement&&document.activeElement.tagName)||'';
   if(tag==='INPUT')return;
@@ -2648,6 +2837,6 @@ boot();
 })();
 
 </script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/tashyibat/sw.js',{scope:'/tashyibat/'}).catch(function(){})})}</script>
 </body>
 </html>
