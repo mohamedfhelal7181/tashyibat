@@ -2882,7 +2882,7 @@ document.addEventListener('change',function(e){
 document.addEventListener('input',function(e){
   if(e.target&&(e.target.id==='f-qty'||e.target.id==='f-price'||e.target.id==='f-unit'))updItemTotal();
 });
-window.addEventListener('hashchange',function(){if(CLIENT)return;ROUTE=parseHashStr(location.hash);render(true)});
+window.addEventListener('hashchange',function(){var h=String(location.hash||'');if(h.indexOf('#c=')===0){var np=h.slice(3);if(np&&np!==CLIENT){CLIENT=np;clientBoot();return}}if(CLIENT)return;ROUTE=parseHashStr(location.hash);render(true)});
 
 /* ============ بدء ============ */
 function boot(){
