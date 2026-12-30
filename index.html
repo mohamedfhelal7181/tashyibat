@@ -1445,7 +1445,7 @@ function viewProjects(){
 /* ============ 2) داخل المشروع ============ */
 function viewProject(p,tab){
   var c=contractOf(p.id),paid=paidOf(p.id),cost=costOf(p.id),prof=c-cost;
-  var TABS=[['items','البنود'],['pricing','التسعير'],['tasks','المراحل'],['daily','تقرير يومي'],['payments','الدفعات'],['photos','الصور'],['expenses','المصروفات'],['plans','المخططات'],['points','النقاط']];
+  var TABS=[['items','البنود'],['pricing','التسعير'],['tasks','المراحل'],['daily','تقرير يومي'],['mats','أسعار الخامات'],['payments','الدفعات'],['photos','الصور'],['expenses','المصروفات'],['plans','المخططات'],['points','النقاط']];
   var h=topbar(p.name,(p.client||'بدون عميل')+(p.type?' · '+p.type:''),{
     back:true,
     right:'<button class="icon-btn" data-act="edit-project" data-id="'+p.id+'" aria-label="تعديل المشروع">'+IC.edit+'</button>'
@@ -1473,6 +1473,7 @@ function viewProject(p,tab){
   if(tab==='pricing')h+=tabPricing(p);
   else if(tab==='tasks')h+=tabTasks(p);
   else if(tab==='daily')h+=tabDaily(p);
+  else if(tab==='mats')h+=tabMats(p);
   else if(tab==='payments')h+=tabPayments(p);
   else if(tab==='photos')h+=tabPhotos(p);
   else if(tab==='expenses')h+=tabExpenses(p);
@@ -2278,33 +2279,64 @@ function viewReport(){
 function reportText(p){return clientText(p)}
 
 
-/* ============ قايمة أسعار الخامات ============ */
+/* ============ قايمة أسعار الخامات — لكل مشروع قايمته ============ */
 function pricesAll(){if(!Array.isArray(S.prices))S.prices=[];return S.prices}
+function pricesOf(pid){return pricesAll().filter(function(x){return x.projectId===pid})}
 function normName(v){return String(v==null?'':v).replace(/\s+/g,' ').trim()}
-function priceOf(name){
+function priceOf(pid,name){
   var n=normName(name);if(!n)return null;
-  var a=pricesAll();
+  var a=pricesOf(pid);
   for(var i=0;i<a.length;i++){
-    if(normName(a[i].name)===n&&num(a[i].price)>0)return a[i];
+    if(normName(a[i].name)===n)return a[i];
   }
   return null;
 }
-function priceForm(x){
+function priceSmall(pr){
+  if(!pr)return 0;
+  var per=num(pr.per);
+  if(pr.sub&&per>0)return num(pr.price)/per;
+  return num(pr.price);
+}
+function priceUnitLabel(pr){
+  if(!pr)return '';
+  if(pr.sub&&num(pr.per)>0)return pr.sub;
+  return pr.unit||'وحدة';
+}
+function priceRowSub(pr){
+  var bits=[];
+  if(num(pr.price)>0){
+    if(pr.sub&&num(pr.per)>0){
+      bits.push('ال'+(pr.unit||'وحدة')+' = '+num(pr.per)+' '+pr.sub+' بـ '+fmt(pr.price)+' ج.م');
+      bits.push(pr.sub+' بـ '+fmt(Math.round(priceSmall(pr)*100)/100)+' ج.م');
+    }else{
+      bits.push(fmt(pr.price)+' ج.م'+(pr.unit?' لل'+pr.unit:''));
+    }
+  }else bits.push('من غير سعر');
+  return bits.join(' · ');
+}
+function priceForm(pid,x){
   var isNew=!x;
-  x=x||{name:'',unit:'',price:0};
+  x=x||{name:'',unit:'',sub:'',per:'',price:0};
   var body=
     fld('اسم المادة','<input id="f-mname" type="text" value="'+esc(x.name||'')+'" placeholder="مثال: أسمنت">')+
     '<div class="grid2">'+
-      fld('الوحدة','<input id="f-munit" type="text" value="'+esc(x.unit||'')+'" placeholder="شيكارة / متر / لوح">')+
-      fld('سعر الوحدة (ج.م)','<input id="f-mprice" type="number" step="any" inputmode="decimal" value="'+num(x.price)+'">')+
+      fld('سعر الوحدة الكبيرة (ج.م)','<input id="f-mprice" type="number" step="any" inputmode="decimal" value="'+(num(x.price)||'')+'" placeholder="1800">')+
+      fld('الوحدة الكبيرة','<input id="f-munit" type="text" value="'+esc(x.unit||'')+'" placeholder="طن / نقلة">')+
     '</div>'+
-    '<div class="tiny muted" style="line-height:1.9">التقرير اليومي بيحسب: الكمية × سعر الوحدة. لو حبت تغيّر سعر سطر واحد في يوم معيّن، غيّر المبلغ في التقرير نفسه.</div>'+
+    '<div class="grid2">'+
+      fld('الوحدة الصغيرة (اختياري)','<input id="f-msub" type="text" value="'+esc(x.sub||'')+'" placeholder="شيكارة">')+
+      fld('كام صغيرة في الكبيرة','<input id="f-mper" type="number" step="any" inputmode="numeric" value="'+(num(x.per)||'')+'" placeholder="20">')+
+    '</div>'+
+    '<div class="tiny muted" style="line-height:1.9">لو الطن بـ 1800 والطن 20 شيكارة، اكتب: الوحدة الكبيرة طن، الصغيرة شيكارة، وكام صغيرة في الكبيرة 20. في التقرير اليومي تكتب الكمية بالشيكارة وهو يقسم لوحده.</div>'+
     (isNew?'':delBtn('del-price',x.id));
   openSheet(isNew?'مادة جديدة':'تعديل سعر المادة',body,function(){
     var nm=val('f-mname');
     if(!nm){toast('اكتب اسم المادة');return false}
-    var rec={name:nm,unit:val('f-munit'),price:num(val('f-mprice'))};
-    if(isNew){rec.id=uid('pr');pricesAll().push(rec);toast('اتضافت للقايمة')}
+    var sub=val('f-msub'),per=num(val('f-mper'));
+    if(sub&&!(per>0)){toast('اكتب كام صغيرة في الوحدة الكبيرة');return false}
+    if(!sub)per=0;
+    var rec={name:nm,unit:val('f-munit'),sub:sub,per:per,price:num(val('f-mprice'))};
+    if(isNew){rec.id=uid('pr');rec.projectId=pid;pricesAll().push(rec);toast('اتضافت للقايمة')}
     else{for(var k in rec)x[k]=rec[k];toast('اتحفظ')}
     save();render(false);
   });
@@ -2381,21 +2413,27 @@ function dailyLines(rec){
     groups:dailyGroups(rec)
   };
 }
-function dailyCapText(x){
-  var pr=priceOf(x.name);
-  if(pr)return 'من القايمة: '+fmt(pr.price)+' ج.م'+(pr.unit?' لل'+pr.unit:'')+(x.manual?' — السعر متعدل في السطر ده':'');
-  return (String(x.name||'').trim()?'مش في قايمة الأسعار — اكتب السعر بنفسك':'');
+function dailyCapText(pid,x){
+  var pr=priceOf(pid,x.name);
+  if(!pr)return (String(x.name||'').trim()?'مش في قايمة أسعار المشروع ده — اكتب السعر بنفسك':'');
+  if(!(num(pr.price)>0))return 'المادة في القايمة من غير سعر — اكتب السعر بنفسك';
+  var u=priceUnitLabel(pr);
+  var s=u+' بـ '+fmt(Math.round(priceSmall(pr)*100)/100)+' ج.م';
+  if(pr.sub&&num(pr.per)>0)s+=' (ال'+(pr.unit||'وحدة')+' '+num(pr.per)+' '+pr.sub+' بـ '+fmt(pr.price)+' ج.م)';
+  if(x.manual)s+=' — السعر متعدل في السطر ده';
+  return s;
 }
-function dailyAutoPrice(m,did){
+function dailyAutoPrice(pid,m,did){
   if(!m||m.manual)return;
-  var pr=priceOf(m.name);
-  if(!pr)return;
+  var pr=priceOf(pid,m.name);
+  if(!pr||!(num(pr.price)>0))return;
   var q=num(m.qty);
   if(q<=0)return;
-  var v=Math.round(q*num(pr.price)*100)/100;
+  var v=q*priceSmall(pr);
+  v=Math.round(v*100)/100;
   m.amount=v;
   var inp=document.querySelector('input[data-dk="matamt"][data-did="'+did+'"]');
-  if(inp)inp.value=(v%1?v:v);
+  if(inp)inp.value=v;
 }
 function dailyText(p,rec){
   var L=[],d=dailyLines(rec);
@@ -2434,7 +2472,7 @@ function dailyRefresh(){
   var caps=document.querySelectorAll('.dcap');
   for(var i=0;i<caps.length;i++){
     var mm=dailyFind(rec.mats,caps[i].getAttribute('data-did'));
-    if(mm)caps[i].textContent=dailyCapText(mm);
+    if(mm)caps[i].textContent=dailyCapText(DR.pid,mm);
   }
 }
 function dailyAdd(kind){
@@ -2527,6 +2565,19 @@ function dailyRow(dk,did,ph){
     '</select>';
   return o;
 }
+function tabMats(p){
+  var list=pricesOf(p.id);
+  var h=head('أسعار الخامات','مادة جديدة','add-price');
+  h+='<div class="tiny muted" style="margin:-2px 2px 9px;line-height:1.9">الأسعار دي بتاعة المشروع ده لوحده. التقرير اليومي بياخد منها: تكتب الكمية بالوحدة الصغيرة وهو يقسم من سعر الوحدة الكبيرة.</div>';
+  if(!list.length)h+='<div class="card">'+emptyBox('مفيش أسعار للمشروع ده','ضيف أسمنت ورمل ومونة بسعر الطن أو النقلة')+'</div>';
+  else h+='<div class="card tight">'+list.map(function(x){
+    return '<div class="row" data-act="edit-price" data-id="'+x.id+'">'+
+      '<div class="row-main"><div class="row-title">'+esc(x.name)+'</div><div class="row-sub">'+esc(priceRowSub(x))+'</div></div>'+
+      '<div class="row-end"><div class="amt">'+(num(x.price)>0?fmt(x.price)+' <small>ج.م</small>':'—')+'</div></div></div>';
+  }).join('')+'</div>';
+  return h;
+}
+
 function tabDaily(p){
   if(DR.pid!==p.id)DR.pid=p.id;
   if(!DR.date)DR.date=todayISO();
@@ -2556,17 +2607,17 @@ function tabDaily(p){
   h+='<div class="sec-head"><h2>٢. المؤن اللي دخلت</h2><button class="btn sm" data-act="daily-add-mat">+ ضيف مادة</button></div>';
   if(!rec.mats.length)h+='<div class="card">'+emptyBox('مفيش مؤن','سجّل اللي دخل الموقع')+'</div>';
   else{
-    h+='<datalist id="dl-mats">'+pricesAll().map(function(x){return '<option value="'+esc(x.name)+'">'}).join('')+'</datalist>';
+    h+='<datalist id="dl-mats">'+pricesOf(p.id).map(function(x){return '<option value="'+esc(x.name)+'">'}).join('')+'</datalist>';
     h+='<div class="card tight">'+rec.mats.map(function(x){
       return '<div class="ditem"><input class="din" list="dl-mats" data-dk="matname" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.name||'')+'" placeholder="المادة — مثال: أسمنت">'+
         '<div class="dsub"><input class="dqty" data-dk="matqty" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.qty||'')+'" placeholder="الكمية — 20 شيكارة">'+
         '<input class="dam" data-dk="matamt" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.amount)||'')+'" placeholder="السعر">'+
         '<button class="dx" data-act="daily-del" data-dk="mats" data-id="'+esc(x.id)+'" aria-label="حذف">✕</button></div>'+
-        '<div class="tiny muted dcap" data-did="'+esc(x.id)+'">'+esc(dailyCapText(x))+'</div></div>';
+        '<div class="tiny muted dcap" data-did="'+esc(x.id)+'">'+esc(dailyCapText(p.id,x))+'</div></div>';
     }).join('')+'</div>';
     h+='<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span class="tiny muted">إجمالي المؤن</span><b style="color:var(--amber)" id="dy-mtot">'+money(dailyMatTotal(rec))+'</b></div>';
   }
-  h+='<div class="tiny muted" style="margin:6px 2px 0">الكمية × سعر الوحدة من قايمة أسعار الخامات في الإعدادات. لو المادة مش في القايمة، اكتب السعر بنفسك.</div>';
+  h+='<div class="tiny muted" style="margin:6px 2px 0">الكمية بتتضرب في سعر الوحدة من <button class="linkbtn" style="font-size:11.5px" data-act="go-mats" data-id="'+p.id+'">أسعار الخامات</button> بتاعة المشروع ده. لو المادة مش في القايمة، اكتب السعر بنفسك.</div>';
   /* 3) الأعمال */
   h+='<div class="sec-head"><h2>٣. الأعمال اللي تمت</h2><button class="btn sm" data-act="daily-add-work">+ ضيف سطر</button></div>';
   if(!rec.work.length)h+='<div class="card">'+emptyBox('مفيش سطور','اكتب اللي اتعمل، وكل سطر تحت بنده')+'</div>';
@@ -2645,16 +2696,6 @@ function viewSettings(){
   h+='<label class="btn ghost" for="import-file">'+IC.up+' استيراد نسخة احتياطية</label>';
   h+='<input id="import-file" type="file" accept=".json,application/json" style="display:none">';
   h+='<div class="tiny muted center" style="margin-top:8px">الاستيراد بيستبدل كل البيانات الحالية باللي في الملف</div>';
-  h+='<div class="sec-head"><h2>أسعار الخامات</h2><span class="sh-sub">'+(pricesAll().length?pricesAll().length+' مادة':'فاضية')+'</span></div>';
-  h+='<div class="tiny muted" style="margin:0 2px 8px;line-height:1.9">حط سعر الوحدة لكل مادة مرة واحدة. في التقرير اليومي تكتب المادة والكمية، والسعر بيتحسب لوحده: الكمية × سعر الوحدة. وتقدر تعدّل سعر أي سطر لوحده.</div>';
-  if(!pricesAll().length)h+='<div class="card">'+emptyBox('مفيش أسعار مسجلة','ضيف أسمنت ورمل ومونة… بسعر الوحدة')+'</div>';
-  else h+='<div class="card tight">'+pricesAll().map(function(x){
-    return '<div class="row" data-act="edit-price" data-id="'+x.id+'">'+
-      '<div class="row-main"><div class="row-title">'+esc(x.name)+'</div><div class="row-sub">'+(x.unit?'لل'+esc(x.unit):'<span class="muted">من غير وحدة</span>')+'</div></div>'+
-      '<div class="row-end"><div class="amt">'+fmt(x.price)+' <small>ج.م</small></div></div></div>';
-  }).join('')+'</div>';
-  h+='<div style="height:8px"></div>';
-  h+='<button class="btn ghost" data-act="add-price">+ ضيف مادة للقايمة</button>';
   h+='<div class="sec-head"><h2>بيانات المثال</h2><span class="sh-sub">'+(demoCount?demoCount+' مشروع':'مش محمّل')+'</span></div>';
   h+='<div class="tiny muted" style="margin:0 2px 8px">التطبيق بيبدأ فاضي. المثال مشروع جاهز تقدر تشوف بيه شكل الشغل، وتشيله في أي وقت من غير ما يأثر على شغلك.</div>';
   h+='<button class="btn soft" data-act="load-demo">'+IC.dl+' حمّل المشروع التجريبي</button>';
@@ -3150,6 +3191,7 @@ document.addEventListener('click',function(e){
   if(act==='open-project'){go('#/p/'+id+'/items');return}
   if(act==='pick-report'){reportPid=id;render(false);return}
   if(act==='go-daily'){go('#/p/'+id+'/daily');return}
+  if(act==='go-mats'){go('#/p/'+id+'/mats');return}
   if(act==='daily-day'){DR.date=dayShift(+t.getAttribute('data-id'));render(false);return}
   if(act==='daily-add-work'){dailyAdd('work');return}
   if(act==='daily-add-lab'){dailyAdd('lab');return}
@@ -3225,7 +3267,7 @@ document.addEventListener('click',function(e){
   }
   if(act==='edit-payment'){paymentForm(r.id,byId(S.payments,id));return}
   if(act==='add-expense'){expenseForm(r.id,null);return}
-  if(act==='add-price'){priceForm(null);return}
+  if(act==='add-price'){priceForm(r.id,null);return}
   if(act==='edit-price'){priceForm(byId(S.prices,id));return}
   if(act==='edit-expense'){expenseForm(r.id,byId(S.expenses,id));return}
   if(act==='add-plan'){planForm(r.id,null);return}
@@ -3253,7 +3295,7 @@ document.addEventListener('click',function(e){
     if(kind==='project'){
       S.projects=S.projects.filter(function(p){return p.id!==id});
       S.photos.filter(function(x){return x.projectId===id}).forEach(function(x){phDel(x.id)});
-      ['items','tasks','payments','expenses','plans','points','dues','photos','daily'].forEach(function(k){
+      ['items','tasks','payments','expenses','plans','points','dues','photos','daily','prices'].forEach(function(k){
         if(!Array.isArray(S[k]))return;
         S[k]=S[k].filter(function(x){return x.projectId!==id});
       });
@@ -3298,8 +3340,8 @@ document.addEventListener('input',function(e){
   if(!dk)return;
   var r=dailyEnsure(DR.pid,DR.date),did=t.getAttribute('data-did');
   if(dk==='work'){var w=dailyFind(r.work,did);if(w){w.text=String(t.value||'');save();dailyRefresh()}}
-  else if(dk==='matname'){var m=dailyFind(r.mats,did);if(m){m.name=String(t.value||'');m.manual=false;dailyAutoPrice(m,did);save();dailyRefresh()}}
-  else if(dk==='matqty'){var mq=dailyFind(r.mats,did);if(mq){mq.qty=String(t.value||'');dailyAutoPrice(mq,did);save();dailyRefresh()}}
+  else if(dk==='matname'){var m=dailyFind(r.mats,did);if(m){m.name=String(t.value||'');m.manual=false;dailyAutoPrice(DR.pid,m,did);save();dailyRefresh()}}
+  else if(dk==='matqty'){var mq=dailyFind(r.mats,did);if(mq){mq.qty=String(t.value||'');dailyAutoPrice(DR.pid,mq,did);save();dailyRefresh()}}
   else if(dk==='matamt'){var m2=dailyFind(r.mats,did);if(m2){m2.amount=num(t.value);m2.manual=true;save();dailyRefresh()}}
   else if(dk==='labname'){var l1=dailyFind(r.lab,did);if(l1){l1.name=String(t.value||'');save();dailyRefresh()}}
   else if(dk==='labwage'){var l2=dailyFind(r.lab,did);if(l2){l2.wage=num(t.value);save();dailyRefresh()}}
