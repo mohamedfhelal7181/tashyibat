@@ -1095,6 +1095,71 @@ function compressImage(file,maxSide,quality){
   });
 }
 function photosOf(pid){return S.photos.filter(function(x){return x.projectId===pid})}
+function dayRangeMs(iso){
+  var a=new Date(String(iso)+'T00:00:00'),b=new Date(String(iso)+'T23:59:59.999');
+  return [a.getTime()||0,b.getTime()||0];
+}
+/* صور التقرير اليومي: اللي اتصوّرت النهاردة، إلا لو هو شال واحدة بنفسه */
+function dayPhotoIds(p,rec){
+  if(!p||!rec)return [];
+  if(rec.photos&&rec.photos.length)return rec.photos.slice();
+  if(rec.photos)return [];
+  var r=dayRangeMs(rec.date);
+  return photosOf(p.id).filter(function(x){return (x.ts||0)>=r[0]&&(x.ts||0)<=r[1]}).map(function(x){return x.id});
+}
+function ensureRecPhotos(p,rec){
+  if(!rec.photos)rec.photos=dayPhotoIds(p,rec);
+  return rec.photos;
+}
+function dailyPhotoPick(){
+  var p=byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyEnsure(p.id,DR.date);var have=ensureRecPhotos(p,rec);
+  var all=photosOf(p.id).slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+  var body='<div class="tiny muted" style="margin-bottom:8px;line-height:1.9">دوس على الصورة عشان تتحط في تقرير النهاردة.</div>';
+  if(!all.length)body+=emptyBox('مفيش صور في المشروع','صوّر من الكاميرا أو اختار من المعرض');
+  else body+='<div class="pgrid">'+all.map(function(x){
+    var on=have.indexOf(x.id)>-1;
+    return '<div class="pcell" data-act="daily-photo-add" data-id="'+x.id+'" style="'+(on?'opacity:.4':'')+'">'+
+      '<img data-photo="'+x.id+'" alt="" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E">'+
+      (on?'<div class="pcap">في التقرير</div>':'')+'</div>';
+  }).join('')+'</div>';
+  openSheet('صور المشروع',body,function(){return true},'تمام');
+  hydratePhotos();
+}
+function dailyPhotosDownload(){
+  var p=byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyGet(p.id,DR.date);var ids=dayPhotoIds(p,rec);
+  if(!ids.length){toast('مفيش صور');return}
+  toast('بننزّل الصور…');
+  var done=0;
+  ids.forEach(function(id,n){
+    phGet(id).then(function(b){
+      if(b){downloadBlob(b,'صورة-'+(n+1)+'.jpg');done++}
+    }).catch(function(){});
+  });
+  setTimeout(function(){toast(done+' صورة اتنزلت في التنزيلات')},1800);
+}
+function dailyPhotosShare(){
+  var p=byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyGet(p.id,DR.date);var ids=dayPhotoIds(p,rec);
+  if(!ids.length){toast('مفيش صور');return}
+  Promise.all(ids.map(function(id){return phGet(id).catch(function(){return null})})).then(function(blobs){
+    var files=[];
+    for(var i=0;i<blobs.length;i++){
+      var b=blobs[i];if(!b)continue;
+      try{files.push(new File([b],'صورة-'+(i+1)+'.jpg',{type:'image/jpeg'}))}catch(e){}
+    }
+    if(!files.length){toast('مفيش صور');return}
+    var canShareFiles=false;
+    try{canShareFiles=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:files}))}catch(e){canShareFiles=false}
+    if(canShareFiles){
+      navigator.share({files:files,text:'صور من الموقع — '+String(p.name||'')}).catch(function(){});
+    }else{
+      dailyPhotosDownload();
+      toast('التليفون مش بيدعم المشاركة — الصور اتنزلت، ابعتها من واتساب');
+    }
+  }).catch(function(){toast('مش قادر أجهّز الصور')});
+}
 function hydratePhotos(){
   var nodes=document.querySelectorAll('[data-photo]');
   for(var i=0;i<nodes.length;i++){
@@ -1651,7 +1716,11 @@ function tabPayments(p){
 function tabPhotos(p){
   var phs=photosOf(p.id).slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
   var h=head('صور المشروع','إضافة صور','add-photo');
-  h+='<button class="btn ghost" data-act="add-photo-cam" style="margin-bottom:10px">📷 صوّر من الكاميرا</button>';
+  var totalSize=phs.reduce(function(a,b){return a+num(b.size)},0);
+  h+='<div style="display:flex;gap:8px;margin-bottom:10px">'+
+     '<button class="btn ghost" data-act="add-photo-cam" style="flex:1">📷 الكاميرا</button>'+
+     '<button class="btn ghost" data-act="add-photo" style="flex:1">🖼 من المعرض</button></div>';
+  if(phs.length)h+='<div class="tiny muted" style="margin:-4px 2px 9px">'+phs.length+' صورة · '+fmtSize(totalSize)+' على تليفونك</div>';
   if(!phs.length){
     h+='<div class="card">'+emptyBox('مفيش صور','صوّر الشغل بمراحله — الصور بتظهر في تقرير العميل')+'</div>';
   }else{
@@ -2668,6 +2737,16 @@ function dailyPrintHTML(p,rec){
     });
   }else h+='<div class="d-none">مفيش أعمال متسجلة النهاردة</div>';
   h+='</div>';
+  var pIds=dayPhotoIds(p,rec).slice(0,12);
+  h+='<div class="p-sec"><h3>٥. صور النهاردة</h3>';
+  if(pIds.length){
+    h+='<div class="p-photos">'+pIds.map(function(id){
+      var x=byId(S.photos,id)||{};
+      var u=PH.urls[id]||'';
+      return '<figure>'+(u?'<img src="'+u+'" alt="">':'')+'<figcaption>'+esc(String(x.caption||'').trim()||'صورة من الموقع')+'</figcaption></figure>';
+    }).join('')+'</div>';
+  }else h+='<div class="d-none">مفيش صور النهاردة</div>';
+  h+='</div>';
   var note=String(rec.note||'').trim();
   if(note)h+='<div class="p-sec"><h3>ملاحظات</h3><div class="d-note">'+esc(note)+'</div></div>';
   h+='<div class="p-foot">تشطيباتي — تقرير يومي داخلي · '+fmtDateFull(rec.date)+'</div>';
@@ -2678,16 +2757,35 @@ function printDailyPDF(pid){
   var p=byId(S.projects,pid)||byId(S.projects,DR.pid);if(!p)return;
   var rec=dailyGet(p.id,DR.date);
   toast('بنجهّز التقرير…');
+  var ids=dayPhotoIds(p,rec).slice(0,12);
+  Promise.all(ids.map(function(id){return phURL(id).catch(function(){return ''})})).then(function(){
+    doPrintDaily(p,rec);
+  }).catch(function(){doPrintDaily(p,rec)});
+}
+function doPrintDaily(p,rec){
   var root=document.getElementById('print-root');
   if(!root){root=document.createElement('div');root.id='print-root';document.body.appendChild(root)}
   root.innerHTML=dailyPrintHTML(p,rec);
   DPDF.state='ready';
-  var oldTitle=document.title;
-  try{document.title='تقرير يومي '+String(p.name||'')+' '+fmtDateFull(rec.date).replace(/\//g,'-')}catch(e){}
-  try{window.print()}catch(e){DPDF.state='fail'}
-  try{document.title=oldTitle}catch(e){}
-  try{render(false)}catch(e){}
-  toast(DPDF.state==='ready'?'من مربع الطباعة اختار «حفظ كـ PDF»':'مش قادر أفتح الطباعة');
+  var imgs=[].slice.call(root.querySelectorAll('img'));
+  var wait=new Promise(function(res){
+    if(!imgs.length)return res();
+    var left=imgs.length,fin=false;
+    var t=setTimeout(function(){if(!fin){fin=true;res()}},2000);
+    function one(){left--;if(left<=0&&!fin){fin=true;clearTimeout(t);res()}}
+    imgs.forEach(function(im){
+      if(im.complete&&im.naturalWidth)return one();
+      im.onload=one;im.onerror=one;
+    });
+  });
+  wait.then(function(){
+    var oldTitle=document.title;
+    try{document.title='تقرير يومي '+String(p.name||'')+' '+fmtDateFull(rec.date).replace(/\//g,'-')}catch(e){}
+    try{window.print()}catch(e){DPDF.state='fail'}
+    try{document.title=oldTitle}catch(e){}
+    try{render(false)}catch(e){}
+    toast(DPDF.state==='ready'?'من مربع الطباعة اختار «حفظ كـ PDF»':'مش قادر أفتح الطباعة');
+  });
 }
 function workRowHTML(x){
   var o='';
@@ -2769,6 +2867,28 @@ function tabDaily(p){
     }).join('')+'</div>';
     h+='<div class="tiny muted" style="margin:6px 2px 0">اختار البند من القايمة عشان التقرير يتجمع تحت بعضه: '+esc(d.groups.map(function(g){return g.phase}).join(' · ')||'—')+'</div>';
   }
+  /* 5) الصور */
+  var phIds=dayPhotoIds(p,rec);
+  h+='<div class="sec-head"><h2>٥. صور النهاردة</h2><span class="sh-sub">بتطلع في التقرير</span></div>';
+  h+='<div class="card">';
+  if(!phIds.length){
+    h+=emptyBox('مفيش صور','صوّر الشغل من الموقع، والصورة بتطلع في تقرير المكتب');
+  }else{
+    h+='<div class="pgrid">'+phIds.map(function(id){
+      return '<div class="pcell"><img data-photo="'+id+'" alt="" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E">'+
+        '<button class="pdel" data-act="daily-photo-del" data-id="'+id+'">×</button></div>';
+    }).join('')+'</div>';
+    if(phIds.length>12)h+='<div class="tiny muted">أول ١٢ صورة بس اللي تتحط في الـ PDF — الباقي موجود في صور المشروع</div>';
+    h+='<div style="display:flex;gap:8px;margin-top:8px">'+
+      '<button class="btn sm ghost" data-act="daily-photo-share" style="flex:1">ابعت الصور</button>'+
+      '<button class="btn sm ghost" data-act="daily-photo-save" style="flex:1">نزّل الصور</button></div>';
+  }
+  h+='<div style="display:flex;gap:8px;margin-top:8px">'+
+    '<button class="btn sm" data-act="daily-photo-cam" style="flex:1">📷 صوّر</button>'+
+    '<button class="btn sm ghost" data-act="daily-photo-gal" style="flex:1">🖼 من المعرض</button></div>';
+  if(phIds.length)h+='<div style="height:8px"></div><button class="btn sm ghost" data-act="daily-photo-pick">+ من صور المشروع</button>';
+  h+='<div class="tiny muted" style="margin-top:8px;line-height:1.9">الصور بتتحفظ على تليفونك مع المشروع، ومش بتطلع في لينك العميل.</div>';
+  h+='</div>';
   /* ملاحظات */
   h+='<div class="sec-head"><h2>ملاحظات</h2><span class="sh-sub">اختياري</span></div>';
   h+='<div class="card"><textarea id="dy-note" rows="3" placeholder="أي حاجة تحب تقولها للمكتب">'+esc(rec.note||'')+'</textarea></div>';
@@ -3265,10 +3385,11 @@ function dueForm(pid,x){
 }
 
 /* --- صور --- */
-function handlePhotos(files,pid){
-  if(!files||!files.length)return;
+function handlePhotos(files,pid,onDone){
+  if(!files||!files.length)return Promise.resolve([]);
   var arr=[].slice.call(files).slice(0,10);
   toast('بنجهّز الصور…');
+  var ids=[];
   var chain=Promise.resolve();
   arr.forEach(function(f){
     chain=chain.then(function(){
@@ -3276,15 +3397,17 @@ function handlePhotos(files,pid){
         var id=uid('ph');
         var meta={id:id,projectId:pid,caption:'',w:r.w,h:r.h,size:r.blob.size,ts:Date.now()};
         return phPut(id,r.blob).then(function(){
-          S.photos.push(meta);
+          S.photos.push(meta);ids.push(id);
         });
       }).catch(function(){});
     });
   });
-  chain.then(function(){
+  return chain.then(function(){
     save();
-    toast(arr.length+' صورة اتضافت');
+    toast(ids.length+' صورة اتضافت');
+    if(onDone){try{onDone(ids)}catch(e){}}
     render(false);
+    return ids;
   });
 }
 
@@ -3386,6 +3509,41 @@ document.addEventListener('click',function(e){
     if(ph){phDel(id);S.photos=S.photos.filter(function(x){return x.id!==id});save();render(false);toast('اتمسحت')}
     return;
   }
+  if(act==='daily-photo-cam'||act==='daily-photo-gal'){
+    var pinp=document.createElement('input');
+    pinp.type='file';pinp.accept='image/*';
+    if(act==='daily-photo-cam')pinp.setAttribute('capture','environment'); else pinp.multiple=true;
+    pinp.onchange=function(){
+      var pdc=byId(S.projects,DR.pid);if(!pdc)return;
+      var rdc=dailyEnsure(pdc.id,DR.date);
+      handlePhotos(pinp.files,DR.pid,function(ids){
+        var list=ensureRecPhotos(pdc,rdc);
+        for(var i=0;i<ids.length;i++)list.push(ids[i]);
+        rdc.photos=list;
+      });
+    };
+    pinp.click();
+    return;
+  }
+  if(act==='daily-photo-del'){
+    var pdd=byId(S.projects,DR.pid);if(!pdd)return;
+    var rdd=dailyEnsure(pdd.id,DR.date);
+    var ldd=ensureRecPhotos(pdd,rdd);
+    rdd.photos=ldd.filter(function(z){return z!==id});
+    save();render(false);toast('اتشالت من التقرير — لسه موجودة في صور المشروع');
+    return;
+  }
+  if(act==='daily-photo-pick'){dailyPhotoPick();return}
+  if(act==='daily-photo-add'){
+    var pad=byId(S.projects,DR.pid);if(!pad)return;
+    var rad=dailyEnsure(pad.id,DR.date);
+    var lad=ensureRecPhotos(pad,rad);
+    if(lad.indexOf(id)<0)lad.push(id);
+    rad.photos=lad;save();closeSheet();render(false);
+    return;
+  }
+  if(act==='daily-photo-save'){dailyPhotosDownload();return}
+  if(act==='daily-photo-share'){dailyPhotosShare();return}
   if(act==='send-wa'){sendWhatsApp(byId(S.projects,reportPid));return}
   if(act==='client-link'){var _p=projById(id||reportPid);if(!_p){toast('اختار مشروع الأول');return}toast('بنجهّز اللينك…');clientLink(_p).then(function(u){openLinkSheet(u,_p)}).catch(function(){toast('مش قادر أجهّز اللينك')});return}
   if(act==='load-demo'){loadDemo();return}
