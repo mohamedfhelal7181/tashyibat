@@ -1096,6 +1096,18 @@ function compressImage(file,maxSide,quality){
   });
 }
 function photosOf(pid){return S.photos.filter(function(x){return x.projectId===pid})}
+function pickImageFiles(capture,multiple,cb){
+  var inp=document.createElement('input');
+  inp.type='file';inp.accept='image/*';
+  if(capture)inp.setAttribute('capture','environment');
+  if(multiple)inp.multiple=true;
+  inp.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+  inp.setAttribute('data-imgpick','1');
+  inp.onchange=function(){var f=inp.files;try{if(inp.parentNode)inp.parentNode.removeChild(inp)}catch(e){};cb(f)};
+  document.body.appendChild(inp);
+  try{inp.click()}catch(e){}
+  return inp;
+}
 function dayRangeMs(iso){
   var a=new Date(String(iso)+'T00:00:00'),b=new Date(String(iso)+'T23:59:59.999');
   return [a.getTime()||0,b.getTime()||0];
@@ -3497,11 +3509,7 @@ document.addEventListener('click',function(e){
   if(act==='edit-due'){dueForm(r.id,byId(S.dues,id));return}
   if(act==='edit-photo'){photoCap(id);return}
   if(act==='add-photo'||act==='add-photo-cam'){
-    var inp=document.createElement('input');
-    inp.type='file';inp.accept='image/*';
-    if(act==='add-photo-cam')inp.setAttribute('capture','environment'); else inp.multiple=true;
-    inp.onchange=function(){handlePhotos(inp.files,r.id)};
-    inp.click();
+    pickImageFiles(act==='add-photo-cam',act!=='add-photo-cam',function(files){handlePhotos(files,r.id)});
     return;
   }
   if(act==='del-photo'){
@@ -3511,19 +3519,16 @@ document.addEventListener('click',function(e){
     return;
   }
   if(act==='daily-photo-cam'||act==='daily-photo-gal'){
-    var pinp=document.createElement('input');
-    pinp.type='file';pinp.accept='image/*';
-    if(act==='daily-photo-cam')pinp.setAttribute('capture','environment'); else pinp.multiple=true;
-    pinp.onchange=function(){
-      var pdc=byId(S.projects,DR.pid);if(!pdc)return;
-      var rdc=dailyEnsure(pdc.id,DR.date);
-      handlePhotos(pinp.files,DR.pid,function(ids){
-        var list=ensureRecPhotos(pdc,rdc);
+    var pdc0=byId(S.projects,DR.pid);if(!pdc0)return;
+    var rdc0=dailyEnsure(pdc0.id,DR.date);
+    ensureRecPhotos(pdc0,rdc0);
+    pickImageFiles(act==='daily-photo-cam',act!=='daily-photo-cam',function(files){
+      handlePhotos(files,DR.pid,function(ids){
+        var list=ensureRecPhotos(pdc0,rdc0);
         for(var i=0;i<ids.length;i++)list.push(ids[i]);
-        rdc.photos=list;
+        rdc0.photos=list;
       });
-    };
-    pinp.click();
+    });
     return;
   }
   if(act==='daily-photo-del'){
