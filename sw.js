@@ -1,8 +1,20 @@
-var C='tashyibat-v25';
+var C='tashyibat-v26';
 var S='/tashyibat/index.html';
 var F=['/tashyibat/',S,'/tashyibat/manifest.webmanifest','/tashyibat/icon-192.png','/tashyibat/icon-512.png','/tashyibat/icon-180.png'];
 self.addEventListener('install',function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return Promise.all(F.map(function(u){return c.add(new Request(u,{cache:'reload'})).catch(function(){})}))}))});
-self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x!=C}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
+self.addEventListener('activate',function(e){
+  e.waitUntil(
+    caches.keys()
+      .then(function(k){return Promise.all(k.filter(function(x){return x!=C}).map(function(x){return caches.delete(x)}))})
+      .then(function(){return self.clients.claim()})
+      .then(function(){return self.clients.matchAll({type:'window'})})
+      .then(function(cs){
+        cs.forEach(function(c){
+          try{var pr=c.navigate(c.url);if(pr&&pr.catch)pr.catch(function(){})}catch(err){}
+        });
+      })
+  );
+});
 function nav(r){
   return caches.open(C).then(function(c){
     function cached(){

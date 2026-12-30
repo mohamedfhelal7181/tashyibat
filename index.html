@@ -3563,6 +3563,23 @@ boot();
 })();
 
 </script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/tashyibat/sw.js',{scope:'/tashyibat/'}).catch(function(){})})}</script>
+<script>
+if('serviceWorker' in navigator){
+  var hadCtrl=!!navigator.serviceWorker.controller, didReload=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(!hadCtrl){hadCtrl=true;return}
+    if(didReload)return;didReload=true;
+    try{location.reload()}catch(e){}
+  });
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('/tashyibat/sw.js',{scope:'/tashyibat/'}).then(function(reg){
+      function upd(){try{reg.update()}catch(e){}}
+      upd();
+      setTimeout(upd,3000);
+      setInterval(upd,30*60*1000);
+    }).catch(function(){});
+  });
+}
+</script>
 </body>
 </html>
