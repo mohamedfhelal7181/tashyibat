@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body>
+<div id="o">PROBE v1</div>
+<script>
+navigator.serviceWorker.addEventListener('message',function(e){document.getElementById('o').textContent='GOT:'+(e.data&&e.data.t)});
+window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})});
+</script></body></html>
