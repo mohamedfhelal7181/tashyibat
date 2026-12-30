@@ -297,6 +297,7 @@ button,input,select,textarea{font-family:inherit}
   .d-kpi{flex:1;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;text-align:center}
   .d-kpi .l{font-size:8.5pt;color:#64748b}
   .d-kpi .v{font-size:12.5pt;font-weight:800;margin-top:3px;color:#0f766e}
+  .d-kpi .v .u{font-size:8.5pt;font-weight:700;color:#64748b}
   .d-grp{margin:7px 0 0;break-inside:avoid}
   .d-grp h4{font-size:9.6pt;margin:6px 0 2px;color:#334155;font-weight:800}
   .d-list{margin:0;padding:0 16px 0 0;font-size:9.2pt;line-height:1.8}
@@ -2417,8 +2418,8 @@ function dailyPrintHTML(p,rec){
      '<div class="p-h2">تقرير يومي لصاحب المكتب — '+fmtDateFull(rec.date)+(p.city?' · '+esc(p.city):'')+'</div></div>';
   h+='<div class="d-kpis">'+
      '<div class="d-kpi"><div class="l">عمال النهاردة</div><div class="v">'+d.lab.length+'</div></div>'+
-     '<div class="d-kpi"><div class="l">إجمالي اليوميات</div><div class="v">'+fmt(lt)+'</div></div>'+
-     '<div class="d-kpi"><div class="l">إجمالي المؤن</div><div class="v">'+fmt(mt)+'</div></div>'+
+     '<div class="d-kpi"><div class="l">إجمالي اليوميات</div><div class="v">'+fmt(lt)+' <span class="u">ج.م</span></div></div>'+
+     '<div class="d-kpi"><div class="l">إجمالي المؤن</div><div class="v">'+fmt(mt)+' <span class="u">ج.م</span></div></div>'+
      '</div>';
   h+='<div class="p-sec"><h3>١. مين اشتغل النهاردة</h3>';
   if(d.lab.length){
@@ -2461,7 +2462,10 @@ function printDailyPDF(pid){
   if(!root){root=document.createElement('div');root.id='print-root';document.body.appendChild(root)}
   root.innerHTML=dailyPrintHTML(p,rec);
   DPDF.state='ready';
+  var oldTitle=document.title;
+  try{document.title='تقرير يومي '+String(p.name||'')+' '+fmtDateFull(rec.date).replace(/\//g,'-')}catch(e){}
   try{window.print()}catch(e){DPDF.state='fail'}
+  try{document.title=oldTitle}catch(e){}
   try{render(false)}catch(e){}
   toast(DPDF.state==='ready'?'من مربع الطباعة اختار «حفظ كـ PDF»':'مش قادر أفتح الطباعة');
 }
