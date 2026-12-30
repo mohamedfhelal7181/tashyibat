@@ -1506,6 +1506,10 @@ function selfStepsHTML(){
 }
 
 /* ============ 1) المشاريع ============ */
+var BUILD_STAMP='٣٠/١٢ — ٩:٤٥ م';
+function buildLine(){
+  return '<div class="tiny muted center" style="margin:16px 0 6px;opacity:.75;letter-spacing:.2px">الإصدار '+BUILD_STAMP+'</div>';
+}
 function viewProjects(){
   var h=topbar('تشطيباتي','إدارة مشاريع التشطيب',{right:'<button class="icon-btn" data-act="add-project" aria-label="مشروع جديد">'+IC.plus+'</button>'});
   h+='<main class="main">';
@@ -1543,6 +1547,7 @@ function viewProjects(){
     }).join('');
   }
   h+='<button class="btn ghost" data-act="add-project" style="margin-top:4px">'+IC.plus+' مشروع جديد</button>';
+  h+=buildLine();
   h+='</main>'+nav('projects');
   return h;
 }
@@ -1585,6 +1590,7 @@ function viewProject(p,tab){
   else if(tab==='plans')h+=tabPlans(p);
   else if(tab==='points')h+=tabPoints(p);
   else h+=tabItems(p);
+  h+=buildLine();
   h+='</main>';
   return h;
 }
