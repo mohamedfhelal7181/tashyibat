@@ -1,6 +1,7 @@
-var C='tashyibat-v27';
-var S='/tashyibat/index.html';
-var F=['/tashyibat/',S,'/tashyibat/manifest.webmanifest','/tashyibat/icon-192.png','/tashyibat/icon-512.png','/tashyibat/icon-180.png'];
+var C='tashyibat-v28';
+var BASE=self.registration.scope;
+var S=BASE+'index.html';
+var F=[BASE,S,BASE+'manifest.webmanifest',BASE+'icon-192.png',BASE+'icon-512.png',BASE+'icon-180.png'];
 self.addEventListener('install',function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return Promise.all(F.map(function(u){return c.add(new Request(u,{cache:'reload'})).catch(function(){})}))}))});
 self.addEventListener('activate',function(e){
   e.waitUntil(

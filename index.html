@@ -340,13 +340,13 @@ button,input,select,textarea{font-family:inherit}
 body.cmode .nav,body.cmode .offbar,body.cmode .fab{display:none !important}
 body.cmode{padding-bottom:10px}
 </style>
-<link rel="manifest" href="/tashyibat/manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f766e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="تشطيباتي">
-<link rel="icon" href="/tashyibat/icon-192.png">
-<link rel="apple-touch-icon" href="/tashyibat/icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 </head>
 <body>
 <div id="app"></div>
@@ -3573,7 +3573,7 @@ if('serviceWorker' in navigator){
     try{location.reload()}catch(e){}
   });
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('/tashyibat/sw.js',{scope:'/tashyibat/'}).then(function(reg){
+    navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(reg){
       function upd(){try{reg.update()}catch(e){}}
       upd();
       setTimeout(upd,3000);
