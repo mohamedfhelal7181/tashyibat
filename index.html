@@ -293,6 +293,17 @@ button,input,select,textarea{font-family:inherit}
   .p-photos img{width:100%;height:40mm;object-fit:cover;display:block}
   .p-photos figcaption{font-size:8pt;color:#475569;padding:3px 6px;background:#f8fafc}
   .p-foot{margin-top:14px;border-top:1px solid #e2e8f0;padding-top:6px;font-size:8pt;color:#94a3b8;text-align:center}
+  .d-kpis{display:flex;gap:8px;margin-top:10px}
+  .d-kpi{flex:1;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;text-align:center}
+  .d-kpi .l{font-size:8.5pt;color:#64748b}
+  .d-kpi .v{font-size:12.5pt;font-weight:800;margin-top:3px;color:#0f766e}
+  .d-grp{margin:7px 0 0;break-inside:avoid}
+  .d-grp h4{font-size:9.6pt;margin:6px 0 2px;color:#334155;font-weight:800}
+  .d-list{margin:0;padding:0 16px 0 0;font-size:9.2pt;line-height:1.8}
+  .d-list li{break-inside:avoid}
+  .d-note{border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;font-size:9.2pt;background:#fafcfd;white-space:pre-wrap;line-height:1.8}
+  .d-tot{font-size:9pt;font-weight:800;color:#0f766e;margin-top:5px}
+  .d-none{font-size:9pt;color:#94a3b8}
 }
 .mini.three{grid-template-columns:repeat(3,1fr)}
 .mini.three .mv{font-size:12.5px}
@@ -305,6 +316,18 @@ button,input,select,textarea{font-family:inherit}
 .linkbox{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;font-size:11px;direction:ltr;text-align:left;word-break:break-all;max-height:130px;overflow:auto;color:#334155}
 .callout{background:var(--ambersoft);border:1px solid #f0d7b4;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:12.5px;line-height:1.75;color:#7c4a08}
 .callout b{font-weight:800}
+/* ===== v13.7: تقرير يومي ===== */
+.ditem{padding:5px 0}
+.ditem+.ditem{border-top:1px solid var(--line)}
+.dline{display:flex;gap:6px;align-items:center}
+.dsub{display:flex;gap:6px;align-items:center;margin-top:2px}
+.din{flex:1;min-width:0;border:0;background:transparent;padding:8px 2px;font-size:14px;color:var(--ink);border-radius:8px}
+.din:focus{outline:none;background:#f4f7f9}
+.dqty{flex:1;min-width:0;border:0;background:#f4f7f9;border-radius:9px;padding:8px;font-size:12.5px;color:var(--ink)}
+.dam{width:92px;flex:none;border:0;background:#f4f7f9;border-radius:9px;padding:8px;font-size:13px;text-align:center;color:var(--ink)}
+.dsel{flex:none;max-width:42%;border:0;background:#f4f7f9;border-radius:9px;padding:8px 6px;font-size:12px;color:var(--ink)}
+.dx{flex:none;border:0;background:transparent;color:var(--red);font-size:16px;line-height:1;padding:8px 6px;cursor:pointer}
+.dprev{white-space:pre-wrap;font-size:12.5px;line-height:1.95;color:var(--ink);word-break:break-word}
 .items{display:flex;flex-wrap:wrap;gap:6px}
 .item{font-size:11.5px;background:#f4f7f9;border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:#334155}
 .chip.todo{background:#eef2f6;color:#475569;border:1px solid #e2e8f0}
@@ -403,7 +426,7 @@ function byId(arr,id){for(var i=0;i<arr.length;i++)if(arr[i].id===id)return arr[
 var S=null;
 
 function emptyState(){
-  return {v:1,projects:[],items:[],tasks:[],payments:[],expenses:[],plans:[],points:[],dues:[],photos:[]};
+  return {v:1,projects:[],items:[],tasks:[],payments:[],expenses:[],plans:[],points:[],dues:[],photos:[],daily:[]};
 }
 
 function demoState(){
@@ -556,7 +579,7 @@ function normCode(x){return String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
 
 function normalize(d){
   var s=emptyState();
-  ['projects','items','tasks','payments','expenses','plans','points','dues','photos'].forEach(function(k){
+  ['projects','items','tasks','payments','expenses','plans','points','dues','photos','daily'].forEach(function(k){
     s[k]=Array.isArray(d[k])?d[k]:[];
   });
   return s;
@@ -1237,8 +1260,8 @@ function printClientPDF(p){
     toast('حصلت مشكلة في تجهيز الملف');
   });
 }
-function pdfStepsHTML(){
-  if(PDFSTATE.state==='fail'){
+function pdfStepsHTML(state,who){
+  if((state||PDFSTATE.state)==='fail'){
     return '<div class="card" style="background:#fef2f2;border-color:#fecaca"><div style="font-size:12.5px;font-weight:800;color:#b91c1c;margin-bottom:5px">الطباعة مامفتحتش</div>'+
       '<div class="tiny" style="color:#7f1d1d;line-height:1.9">المتصفح اللي بيفتح التطبيق ده مش بيدعم الطباعة. استخدم «نسخة العميل (HTML)» — بتفتح عند العميل على أي متصفح — أو افتح التطبيق من ملف على تليفونك وجرّب تاني.</div></div>';
   }
@@ -1248,7 +1271,7 @@ function pdfStepsHTML(){
     '1. هيتفتح مربع الطباعة.<br>'+
     '2. في خانة <b>«الوجهة»</b> (Destination / Printer) اختار <b>«حفظ كـ PDF»</b> أو <b>Save as PDF</b>.<br>'+
     '3. اضغط <b>حفظ</b> — الملف بينزل في التنزيلات باسم المشروع.<br>'+
-    '4. ابعت الملف للعميل على واتساب: من المحادثة اضغط 📎 → <b>مستند</b> → اختار الملف.'+
+    '4. ابعت الملف لـ'+(who||'العميل')+' على واتساب: من المحادثة اضغط 📎 → <b>مستند</b> → اختار الملف.'+
     '</div></div>';
 }
 
@@ -1420,7 +1443,7 @@ function viewProjects(){
 /* ============ 2) داخل المشروع ============ */
 function viewProject(p,tab){
   var c=contractOf(p.id),paid=paidOf(p.id),cost=costOf(p.id),prof=c-cost;
-  var TABS=[['items','البنود'],['pricing','التسعير'],['tasks','المراحل'],['payments','الدفعات'],['photos','الصور'],['expenses','المصروفات'],['plans','المخططات'],['points','النقاط']];
+  var TABS=[['items','البنود'],['pricing','التسعير'],['tasks','المراحل'],['daily','تقرير يومي'],['payments','الدفعات'],['photos','الصور'],['expenses','المصروفات'],['plans','المخططات'],['points','النقاط']];
   var h=topbar(p.name,(p.client||'بدون عميل')+(p.type?' · '+p.type:''),{
     back:true,
     right:'<button class="icon-btn" data-act="edit-project" data-id="'+p.id+'" aria-label="تعديل المشروع">'+IC.edit+'</button>'
@@ -1447,6 +1470,7 @@ function viewProject(p,tab){
   }).join('')+'</div>';
   if(tab==='pricing')h+=tabPricing(p);
   else if(tab==='tasks')h+=tabTasks(p);
+  else if(tab==='daily')h+=tabDaily(p);
   else if(tab==='payments')h+=tabPayments(p);
   else if(tab==='photos')h+=tabPhotos(p);
   else if(tab==='expenses')h+=tabExpenses(p);
@@ -2218,6 +2242,9 @@ function viewReport(){
   h+='<div class="tabs" style="padding-bottom:6px">'+S.projects.map(function(x){
     return '<button class="'+(x.id===reportPid?'on':'')+'" data-act="pick-report" data-id="'+x.id+'">'+esc(x.name)+'</button>';
   }).join('')+'</div>';
+  h+='<div class="card" style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 14px;margin-bottom:10px">'+
+      '<div><b style="font-size:13.5px">تقرير يومي لصاحب المكتب</b><div class="tiny muted">العمال والمؤن والأعمال — PDF أو واتساب · داخلي</div></div>'+
+      '<button class="btn sm" data-act="go-daily" data-id="'+p.id+'">افتح</button></div>';
   var txt=reportText(p);
   h+='<div class="sec-head"><h2>الرسالة</h2><span class="chip ok">للعميل</span></div>';
   h+='<div class="report" id="report-text">'+esc(txt)+'</div>';
@@ -2248,6 +2275,268 @@ function viewReport(){
 }
 function reportText(p){return clientText(p)}
 
+
+/* ============ تقرير يومي لصاحب المكتب (داخلي) ============ */
+var DR={pid:'',date:''};
+var DPDF={state:null};
+function dailyAll(){if(!Array.isArray(S.daily))S.daily=[];return S.daily}
+function dailyRec(pid,date){
+  var a=dailyAll();
+  for(var i=0;i<a.length;i++)if(a[i].projectId===pid&&a[i].date===date)return a[i];
+  return null;
+}
+function dailySeed(pid,date){
+  var work=[],mats=[],lab=[];
+  tasksOf(pid).forEach(function(t){
+    if(t.status==='لم تبدأ')return;
+    var st=String(t.start||''),en=String(t.end||'');
+    var doneToday=(t.status==='خلصت')&&en===date;
+    var running=(t.status==='جارية')&&!!st&&st<=date;
+    var inRange=(t.status==='خلصت')&&!!st&&st<=date&&(!en||date<=en);
+    if(!doneToday&&!running&&!inRange)return;
+    var txt=(doneToday?'خلصت: ':'')+String(t.name||'');
+    work.push({id:'w-'+t.id,phase:String(t.phase||''),text:txt});
+  });
+  S.expenses.filter(function(x){return x.projectId===pid&&x.date===date}).forEach(function(x){
+    if(x.type==='خامات')mats.push({id:'m-'+x.id,name:String(x.note||'خامات'),qty:'',amount:num(x.amount)});
+    else if(x.type==='صنايعية')lab.push({id:'l-'+x.id,name:String(x.note||''),wage:num(x.amount)});
+  });
+  return {work:work,mats:mats,lab:lab,note:''};
+}
+function dailyFix(r){
+  if(!Array.isArray(r.work))r.work=[];
+  if(!Array.isArray(r.mats))r.mats=[];
+  if(!Array.isArray(r.lab))r.lab=[];
+  return r;
+}
+function dailyGet(pid,date){
+  var r=dailyRec(pid,date);
+  if(r)return dailyFix(r);
+  var s=dailySeed(pid,date);s.projectId=pid;s.date=date;return dailyFix(s);
+}
+function dailyEnsure(pid,date){
+  var r=dailyRec(pid,date);
+  if(r)return dailyFix(r);
+  var s=dailySeed(pid,date);s.projectId=pid;s.date=date;s.id=uid('dl');
+  dailyAll().push(dailyFix(s));return s;
+}
+function dailyFind(arr,id){
+  for(var i=0;i<arr.length;i++)if(arr[i].id===id)return arr[i];
+  return null;
+}
+function dailyMatTotal(rec){return (rec.mats||[]).reduce(function(a,b){return a+num(b.amount)},0)}
+function dailyLabTotal(rec){return (rec.lab||[]).reduce(function(a,b){return a+num(b.wage)},0)}
+function dayShift(n){
+  var d=new Date();d.setDate(d.getDate()-n);
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+}
+function dailyGroups(rec){
+  var order=[],map={};
+  (rec.work||[]).forEach(function(x){
+    var t=String(x.text||'').trim();if(!t)return;
+    var ph=String(x.phase||'').trim()||'أعمال أخرى';
+    if(!map[ph]){map[ph]=[];order.push(ph)}
+    map[ph].push(t);
+  });
+  return order.map(function(ph){return {phase:ph,lines:map[ph]}});
+}
+function dailyLines(rec){
+  return {
+    lab:(rec.lab||[]).filter(function(x){return String(x.name||'').trim()||num(x.wage)>0}),
+    mats:(rec.mats||[]).filter(function(x){return String(x.name||'').trim()||num(x.amount)>0}),
+    groups:dailyGroups(rec)
+  };
+}
+function dailyText(p,rec){
+  var L=[],d=dailyLines(rec);
+  L.push('تقرير يومي');
+  L.push('المشروع: '+String(p.name||''));
+  L.push('التاريخ: '+fmtDateFull(rec.date));
+  L.push('');
+  L.push('مين اشتغل النهاردة:');
+  if(d.lab.length){
+    d.lab.forEach(function(x){L.push('• '+(String(x.name||'').trim()||'عامل')+(num(x.wage)>0?' — '+fmt(x.wage)+' ج.م':''))});
+    if(dailyLabTotal(rec)>0)L.push('إجمالي اليوميات: '+fmt(dailyLabTotal(rec))+' ج.م');
+  }else L.push('مفيش عمال متسجلين');
+  L.push('');
+  L.push('المؤن اللي دخلت:');
+  if(d.mats.length){
+    d.mats.forEach(function(x){
+      var q=String(x.qty||'').trim();
+      L.push('• '+(String(x.name||'').trim()||'خامات')+(q?' — '+q:'')+(num(x.amount)>0?' — '+fmt(x.amount)+' ج.م':''));
+    });
+    if(dailyMatTotal(rec)>0)L.push('إجمالي المؤن: '+fmt(dailyMatTotal(rec))+' ج.م');
+  }else L.push('مفيش مؤن متسجلة');
+  L.push('');
+  L.push('الأعمال اللي تمت:');
+  if(d.groups.length)d.groups.forEach(function(g){L.push(g.phase+':');g.lines.forEach(function(t){L.push('• '+t)})});
+  else L.push('مفيش أعمال متسجلة');
+  var note=String(rec.note||'').trim();
+  if(note){L.push('');L.push('ملاحظات:');L.push(note)}
+  return L.join('\n');
+}
+function dailyRefresh(){
+  var p=byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyGet(p.id,DR.date);
+  var pv=el('dy-prev');if(pv)pv.textContent=dailyText(p,rec);
+  var lt=el('dy-ltot');if(lt)lt.textContent=money(dailyLabTotal(rec));
+  var mt=el('dy-mtot');if(mt)mt.textContent=money(dailyMatTotal(rec));
+}
+function dailyAdd(kind){
+  var p=byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyEnsure(p.id,DR.date);
+  if(kind==='work')rec.work.push({id:uid('w'),phase:PHASES[0],text:''});
+  else if(kind==='mats')rec.mats.push({id:uid('m'),name:'',qty:'',amount:0});
+  else rec.lab.push({id:uid('l'),name:'',wage:0});
+  save();render(false);
+  var sel=kind==='work'?'input[data-dk="work"]':(kind==='mats'?'input[data-dk="matname"]':'input[data-dk="labname"]');
+  var ins=document.querySelectorAll(sel);
+  if(ins.length){var last=ins[ins.length-1];try{last.focus();last.scrollIntoView({block:'center'})}catch(e){}}
+}
+function dailyDel(kind,did){
+  var p=byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyEnsure(p.id,DR.date);
+  var arr=kind==='work'?rec.work:(kind==='mats'?rec.mats:rec.lab);
+  for(var i=0;i<arr.length;i++)if(arr[i].id===did){arr.splice(i,1);break}
+  save();render(false);
+}
+function dailySend(pid){
+  var p=byId(S.projects,pid)||byId(S.projects,DR.pid);if(!p)return;
+  var txt=dailyText(p,dailyGet(p.id,DR.date));
+  try{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}catch(e){}
+  copyText(txt,'النص اتنسخ كمان — لو واتساب مافتحش الصقه');
+}
+function dailyCopy(pid){
+  var p=byId(S.projects,pid)||byId(S.projects,DR.pid);if(!p)return;
+  copyText(dailyText(p,dailyGet(p.id,DR.date)),'النص اتنسخ');
+}
+function dailyPrintHTML(p,rec){
+  var d=dailyLines(rec),lt=dailyLabTotal(rec),mt=dailyMatTotal(rec);
+  var h='<div class="p-doc">';
+  h+='<div class="p-head"><div class="p-h1">'+esc(p.name)+'</div>'+
+     '<div class="p-h2">تقرير يومي لصاحب المكتب — '+fmtDateFull(rec.date)+(p.city?' · '+esc(p.city):'')+'</div></div>';
+  h+='<div class="d-kpis">'+
+     '<div class="d-kpi"><div class="l">عمال النهاردة</div><div class="v">'+d.lab.length+'</div></div>'+
+     '<div class="d-kpi"><div class="l">إجمالي اليوميات</div><div class="v">'+fmt(lt)+'</div></div>'+
+     '<div class="d-kpi"><div class="l">إجمالي المؤن</div><div class="v">'+fmt(mt)+'</div></div>'+
+     '</div>';
+  h+='<div class="p-sec"><h3>١. مين اشتغل النهاردة</h3>';
+  if(d.lab.length){
+    h+='<table class="p-tbl"><thead><tr><th style="width:70%">الاسم / الصنعة</th><th style="width:30%">اليومية</th></tr></thead><tbody>'+
+      d.lab.map(function(x){
+        return '<tr><td>'+esc(String(x.name||'').trim()||'عامل')+'</td><td>'+(num(x.wage)>0?fmt(x.wage)+' ج.م':'—')+'</td></tr>';
+      }).join('')+'</tbody></table>';
+    if(lt>0)h+='<div class="d-tot">إجمالي اليوميات: '+fmt(lt)+' ج.م</div>';
+  }else h+='<div class="d-none">مفيش عمال متسجلين النهاردة</div>';
+  h+='</div>';
+  h+='<div class="p-sec"><h3>٢. المؤن اللي دخلت</h3>';
+  if(d.mats.length){
+    h+='<table class="p-tbl"><thead><tr><th style="width:52%">المادة</th><th style="width:26%">الكمية</th><th style="width:22%">السعر</th></tr></thead><tbody>'+
+      d.mats.map(function(x){
+        return '<tr><td>'+esc(String(x.name||'').trim()||'خامات')+'</td><td>'+esc(String(x.qty||'').trim()||'—')+'</td>'+
+          '<td>'+(num(x.amount)>0?fmt(x.amount)+' ج.م':'—')+'</td></tr>';
+      }).join('')+'</tbody></table>';
+    if(mt>0)h+='<div class="d-tot">إجمالي المؤن: '+fmt(mt)+' ج.م</div>';
+  }else h+='<div class="d-none">مفيش مؤن متسجلة النهاردة</div>';
+  h+='</div>';
+  h+='<div class="p-sec"><h3>٣. الأعمال اللي تمت</h3>';
+  if(d.groups.length){
+    d.groups.forEach(function(g){
+      h+='<div class="d-grp"><h4>'+esc(g.phase)+'</h4><ul class="d-list">'+
+        g.lines.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul></div>';
+    });
+  }else h+='<div class="d-none">مفيش أعمال متسجلة النهاردة</div>';
+  h+='</div>';
+  var note=String(rec.note||'').trim();
+  if(note)h+='<div class="p-sec"><h3>ملاحظات</h3><div class="d-note">'+esc(note)+'</div></div>';
+  h+='<div class="p-foot">تشطيباتي — تقرير يومي داخلي · '+fmtDateFull(rec.date)+'</div>';
+  h+='</div>';
+  return h;
+}
+function printDailyPDF(pid){
+  var p=byId(S.projects,pid)||byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyGet(p.id,DR.date);
+  toast('بنجهّز التقرير…');
+  var root=document.getElementById('print-root');
+  if(!root){root=document.createElement('div');root.id='print-root';document.body.appendChild(root)}
+  root.innerHTML=dailyPrintHTML(p,rec);
+  DPDF.state='ready';
+  try{window.print()}catch(e){DPDF.state='fail'}
+  try{render(false)}catch(e){}
+  toast(DPDF.state==='ready'?'من مربع الطباعة اختار «حفظ كـ PDF»':'مش قادر أفتح الطباعة');
+}
+function dailyRow(dk,did,ph){
+  var o='';
+  var list=PHASES.slice();
+  if(ph&&list.indexOf(ph)<0)list=[ph].concat(list);
+  o='<select class="dsel" data-dk="workphase" data-did="'+esc(did)+'">'+
+    list.map(function(x){return '<option value="'+esc(x)+'"'+(x===ph?' selected':'')+'>'+esc(x)+'</option>'}).join('')+
+    '</select>';
+  return o;
+}
+function tabDaily(p){
+  if(DR.pid!==p.id)DR.pid=p.id;
+  if(!DR.date)DR.date=todayISO();
+  var date=DR.date,rec=dailyGet(p.id,date),d=dailyLines(rec);
+  var h='<div class="card" style="padding:12px 14px">'+
+      '<div class="tiny muted" style="margin-bottom:5px">التاريخ</div>'+
+      '<input id="dy-date" type="date" value="'+esc(date)+'">'+
+      '<div style="display:flex;gap:6px;margin-top:8px">'+
+        '<button class="btn sm '+(date===todayISO()?'':'ghost')+'" style="flex:1" data-act="daily-day" data-id="0">النهاردة</button>'+
+        '<button class="btn sm '+(date===dayShift(1)?'':'ghost')+'" style="flex:1" data-act="daily-day" data-id="1">امبارح</button>'+
+      '</div>'+
+      '<div class="tiny muted" style="margin-top:9px">ده تقرير داخلي لصاحب المكتب، مش للعميل: فيه العمال واليوميات والمؤن وأسعارها. مبيتبعتش في لينك العميل.</div>'+
+    '</div>';
+  /* 1) العمال */
+  h+='<div class="sec-head"><h2>١. مين اشتغل النهاردة</h2><button class="btn sm" data-act="daily-add-lab">+ ضيف عامل</button></div>';
+  if(!rec.lab.length)h+='<div class="card">'+emptyBox('مفيش عمال','اكتب مين اشتغل النهاردة')+'</div>';
+  else{
+    h+='<div class="card tight">'+rec.lab.map(function(x){
+      return '<div class="ditem"><input class="din" data-dk="labname" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.name||'')+'" placeholder="الاسم أو الصنعة — مثال: أسطى رجب (محارة)">'+
+        '<div class="dsub"><input class="dam" data-dk="labwage" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.wage)||'')+'" placeholder="اليومية">'+
+        '<span class="tiny muted" style="flex:1">ج.م</span>'+
+        '<button class="dx" data-act="daily-del" data-dk="lab" data-id="'+esc(x.id)+'" aria-label="حذف">✕</button></div></div>';
+    }).join('')+'</div>';
+    h+='<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span class="tiny muted">إجمالي اليوميات</span><b style="color:var(--amber)" id="dy-ltot">'+money(dailyLabTotal(rec))+'</b></div>';
+  }
+  /* 2) المؤن */
+  h+='<div class="sec-head"><h2>٢. المؤن اللي دخلت</h2><button class="btn sm" data-act="daily-add-mat">+ ضيف مادة</button></div>';
+  if(!rec.mats.length)h+='<div class="card">'+emptyBox('مفيش مؤن','سجّل اللي دخل الموقع')+'</div>';
+  else{
+    h+='<div class="card tight">'+rec.mats.map(function(x){
+      return '<div class="ditem"><input class="din" data-dk="matname" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.name||'')+'" placeholder="المادة — مثال: أسمنت">'+
+        '<div class="dsub"><input class="dqty" data-dk="matqty" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.qty||'')+'" placeholder="الكمية — 20 شيكارة">'+
+        '<input class="dam" data-dk="matamt" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.amount)||'')+'" placeholder="السعر">'+
+        '<button class="dx" data-act="daily-del" data-dk="mats" data-id="'+esc(x.id)+'" aria-label="حذف">✕</button></div></div>';
+    }).join('')+'</div>';
+    h+='<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span class="tiny muted">إجمالي المؤن</span><b style="color:var(--amber)" id="dy-mtot">'+money(dailyMatTotal(rec))+'</b></div>';
+  }
+  /* 3) الأعمال */
+  h+='<div class="sec-head"><h2>٣. الأعمال اللي تمت</h2><button class="btn sm" data-act="daily-add-work">+ ضيف سطر</button></div>';
+  if(!rec.work.length)h+='<div class="card">'+emptyBox('مفيش سطور','اكتب اللي اتعمل، وكل سطر تحت بنده')+'</div>';
+  else{
+    h+='<div class="card tight">'+rec.work.map(function(x){
+      return '<div class="ditem"><div class="dline">'+dailyRow('work',x.id,String(x.phase||''))+
+        '<input class="din" data-dk="work" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.text||'')+'" placeholder="الشغل اللي اتعمل">'+
+        '<button class="dx" data-act="daily-del" data-dk="work" data-id="'+esc(x.id)+'" aria-label="حذف">✕</button></div></div>';
+    }).join('')+'</div>';
+    h+='<div class="tiny muted" style="margin:6px 2px 0">اختار البند من القايمة عشان التقرير يتجمع تحت بعضه: '+esc(d.groups.map(function(g){return g.phase}).join(' · ')||'—')+'</div>';
+  }
+  /* ملاحظات */
+  h+='<div class="sec-head"><h2>ملاحظات</h2><span class="sh-sub">اختياري</span></div>';
+  h+='<div class="card"><textarea id="dy-note" rows="3" placeholder="أي حاجة تحب تقولها للمكتب">'+esc(rec.note||'')+'</textarea></div>';
+  /* الإرسال */
+  h+='<div class="sec-head"><h2>ابعته للمكتب</h2><span class="sh-sub">PDF أو نص</span></div>';
+  h+='<button class="btn" data-act="daily-pdf" data-id="'+p.id+'">'+IC.doc+' احفظ التقرير PDF (منسق)</button>';
+  if(DPDF.state)h+='<div style="height:10px"></div>'+pdfStepsHTML(DPDF.state,'صاحب المكتب');
+  h+='<div style="height:8px"></div>';
+  h+='<button class="btn ghost" data-act="daily-wa" data-id="'+p.id+'">'+IC.phone+' ابعته على واتساب (نص)</button>';
+  h+='<div style="height:8px"></div>';
+  h+='<button class="btn soft" data-act="daily-copy" data-id="'+p.id+'">'+IC.copy+' انسخ النص</button>';
+  h+='<div class="sec-head"><h2>النص اللي هيتبعت</h2><span class="sh-sub">ده اللي المكتب هيقراه</span></div>';
+  h+='<div class="card"><div class="dprev" id="dy-prev">'+esc(dailyText(p,rec))+'</div></div>';
+  return h;
+}
 
 /* ============ 5) الإعدادات ============ */
 function viewSettings(){
@@ -2676,7 +2965,8 @@ function wipeDemo(){
   if(!ids.length){toast('مفيش بيانات مثال');return}
   if(!confirm('هتمسح '+ids.length+' مشروع تجريبي وكل اللي جواهم. باقي شغلك مش هيتأثر. تمام؟'))return;
   S.projects=S.projects.filter(function(p){return ids.indexOf(p.id)<0});
-  ['items','tasks','payments','expenses','plans','points'].forEach(function(k){
+  ['items','tasks','payments','expenses','plans','points','daily'].forEach(function(k){
+    if(!Array.isArray(S[k]))return;
     S[k]=S[k].filter(function(x){return ids.indexOf(x.projectId)<0});
   });
   save();render(false);toast('اتمسحت بيانات المثال');
@@ -2793,6 +3083,15 @@ document.addEventListener('click',function(e){
   }
   if(act==='open-project'){go('#/p/'+id+'/items');return}
   if(act==='pick-report'){reportPid=id;render(false);return}
+  if(act==='go-daily'){go('#/p/'+id+'/daily');return}
+  if(act==='daily-day'){DR.date=dayShift(+t.getAttribute('data-id'));render(false);return}
+  if(act==='daily-add-work'){dailyAdd('work');return}
+  if(act==='daily-add-lab'){dailyAdd('lab');return}
+  if(act==='daily-pdf'){printDailyPDF(id);return}
+  if(act==='daily-add-mat'){dailyAdd('mats');return}
+  if(act==='daily-del'){dailyDel(t.getAttribute('data-dk'),t.getAttribute('data-id'));return}
+  if(act==='daily-wa'){dailySend(id);return}
+  if(act==='daily-copy'){dailyCopy(id);return}
   if(act==='add-project'){projectForm(null);return}
   if(act==='edit-project'){projectForm(byId(S.projects,id));return}
   if(act==='add-item'){itemForm(r.id,null);return}
@@ -2901,6 +3200,12 @@ document.addEventListener('click',function(e){
 });
 
 document.addEventListener('change',function(e){
+  if(e.target&&e.target.id==='dy-date'){DR.date=e.target.value||todayISO();render(false);return}
+  if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-dk')==='workphase'){
+    var rr=dailyEnsure(DR.pid,DR.date),ww=dailyFind(rr.work,e.target.getAttribute('data-did'));
+    if(ww){ww.phase=String(e.target.value||'');save();render(false)}
+    return;
+  }
   if(e.target&&e.target.id==='f-unit'){
     var q=el('f-qty');
     if(q){
@@ -2917,6 +3222,18 @@ document.addEventListener('change',function(e){
 });
 document.addEventListener('input',function(e){
   if(e.target&&(e.target.id==='f-qty'||e.target.id==='f-price'||e.target.id==='f-unit'))updItemTotal();
+  var t=e.target;
+  if(!t)return;
+  if(t.id==='dy-note'){var rn=dailyEnsure(DR.pid,DR.date);rn.note=String(t.value||'');save();dailyRefresh();return}
+  var dk=t.getAttribute&&t.getAttribute('data-dk');
+  if(!dk)return;
+  var r=dailyEnsure(DR.pid,DR.date),did=t.getAttribute('data-did');
+  if(dk==='work'){var w=dailyFind(r.work,did);if(w){w.text=String(t.value||'');save();dailyRefresh()}}
+  else if(dk==='matname'){var m=dailyFind(r.mats,did);if(m){m.name=String(t.value||'');save();dailyRefresh()}}
+  else if(dk==='matqty'){var mq=dailyFind(r.mats,did);if(mq){mq.qty=String(t.value||'');save();dailyRefresh()}}
+  else if(dk==='matamt'){var m2=dailyFind(r.mats,did);if(m2){m2.amount=num(t.value);save();dailyRefresh()}}
+  else if(dk==='labname'){var l1=dailyFind(r.lab,did);if(l1){l1.name=String(t.value||'');save();dailyRefresh()}}
+  else if(dk==='labwage'){var l2=dailyFind(r.lab,did);if(l2){l2.wage=num(t.value);save();dailyRefresh()}}
 });
 window.addEventListener('hashchange',function(){var h=String(location.hash||'');if(h.indexOf('#c=')===0){var np=h.slice(3);if(np&&np!==CLIENT){CLIENT=np;clientBoot();return}}if(CLIENT)return;ROUTE=parseHashStr(location.hash);render(true)});
 
