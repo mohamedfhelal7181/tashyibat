@@ -2611,6 +2611,7 @@ function dailyAdd(kind){
 function dailyDel(kind,did){
   var p=byId(S.projects,DR.pid);if(!p)return;
   var rec=dailyEnsure(p.id,DR.date);
+  if(kind==='mat'||kind==='mats')kind='mats';
   var arr=kind==='work'?rec.work:(kind==='mats'?rec.mats:(kind==='thaw'?rec.thaw:rec.lab));
   for(var i=0;i<arr.length;i++)if(arr[i].id===did){arr.splice(i,1);break}
   save();render(false);
@@ -2712,7 +2713,7 @@ function grpRowsHTML(p,rec,grp){
     return '<div class="ditem"><input class="din" list="dl-'+(grp==='thaw'?'thaw':'mats')+'" data-dk="'+(dk==='thaw'?'thawname':'matname')+'" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.name||'')+'" placeholder="'+(dk==='thaw'?'بند التشوين — مثال: نقلة رمل':'المادة — مثال: أسمنت')+'">'+
       '<div class="dsub">'+qtyHTML+
       '<input class="dam" style="width:'+(hasSub?'80px':'92px')+'" data-dk="'+(dk==='thaw'?'thawamt':'matamt')+'" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.amount)||'')+'" placeholder="السعر">'+
-      '<button class="dx" data-act="daily-del" data-dk="'+grp+'" data-id="'+esc(x.id)+'" aria-label="حذف">✕</button></div>'+
+      '<button class="dx" data-act="daily-del" data-dk="'+(grp==='thaw'?'thaw':'mats')+'" data-id="'+esc(x.id)+'" aria-label="حذف">✕</button></div>'+
       '<div class="tiny muted dcap" data-grp="'+grp+'" data-did="'+esc(x.id)+'">'+esc(capText(p.id,x,grp))+'</div></div>';
   }).join('')+'</div>';
   out+='<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span class="tiny muted">'+(grp==='thaw'?'إجمالي التشوين':'إجمالي المؤن')+'</span><b style="color:var(--amber)" id="'+(grp==='thaw'?'dy-ttot':'dy-mtot')+'">'+money(grpTotal(rec,grp))+'</b></div>';
