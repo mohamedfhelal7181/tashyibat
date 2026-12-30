@@ -2422,6 +2422,12 @@ function dailyFix(r){
   if(!Array.isArray(r.work))r.work=[];
   if(!Array.isArray(r.mats))r.mats=[];
   if(!Array.isArray(r.lab))r.lab=[];
+  r.mats.forEach(function(m){
+    if(m.qb===undefined&&m.qs===undefined&&String(m.qty||'').trim()){
+      var pr=priceOf(r.projectId,m.name);
+      if(matHasSub(pr)){m.qs=num(m.qty);m.qty=''}
+    }
+  });
   return r;
 }
 function dailyGet(pid,date){
@@ -2469,23 +2475,34 @@ function matUnitChoices(pr){
   return a;
 }
 function matQtyText(pid,x){
+  var pr=priceOf(pid,x.name);
+  if(matHasSub(pr)){
+    var parts=[];
+    if(num(x.qb)>0)parts.push(num(x.qb)+' '+(pr.unit||'وحدة'));
+    if(num(x.qs)>0)parts.push(num(x.qs)+' '+pr.sub);
+    return parts.join(' + ');
+  }
   var q=String(x.qty||'').trim();
-  var u=String(x.u||'').trim();
-  if(!u){var pr=priceOf(pid,x.name);var ch=matUnitChoices(pr);if(ch.length===1)u=ch[0]}
-  return q+(u&&q?' '+u:'');
+  var u=(pr&&pr.unit)?pr.unit:String(x.u||'').trim();
+  if(q&&u&&/^[0-9.,\s]+$/.test(q))return q+' '+u;
+  return q;
 }
+function matHasSub(pr){return !!(pr&&pr.sub&&num(pr.per)>0)}
 function matLineValue(pr,m){
   if(!pr)return null;
   var buy=num(pr.price),thaw=num(pr.thaw);
   if(buy<=0&&thaw<=0)return null;
-  var q=num(m.qty);if(q<=0)return null;
-  var u=normName(m.u);
-  var perBig=(pr.sub&&num(pr.per)>0)?num(pr.per):1;
-  var small=(pr.sub&&num(pr.per)>0&&u&&normName(pr.sub)===u);
-  var unitBuy=small?buy/perBig:buy;
-  var unitThaw=small?thaw/perBig:thaw;
   var useThaw=(m.thawOn!==false)&&thaw>0;
-  var v=q*(unitBuy+(useThaw?unitThaw:0));
+  var v=0;
+  if(matHasSub(pr)){
+    var per=num(pr.per);
+    var big=num(m.qb),small=num(m.qs);
+    if(big<=0&&small<=0)return null;
+    v=big*(buy+(useThaw?thaw:0))+small*((buy/per)+(useThaw?thaw/per:0));
+  }else{
+    var q=num(m.qty);if(q<=0)return null;
+    v=q*(buy+(useThaw?thaw:0));
+  }
   return Math.round(v*100)/100;
 }
 function dailyCapText(pid,x){
@@ -2513,10 +2530,6 @@ function dailyAutoPrice(pid,m,did){
   if(!m||m.manual)return;
   var pr=priceOf(pid,m.name);
   if(!pr||(num(pr.price)<=0&&num(pr.thaw)<=0))return;
-  if(!String(m.u||'').trim()){
-    var ch=matUnitChoices(pr);
-    if(ch.length)m.u=ch[0];
-  }
   var v=matLineValue(pr,m);
   if(v===null)return;
   m.amount=v;
@@ -2568,7 +2581,7 @@ function dailyAdd(kind){
   var p=byId(S.projects,DR.pid);if(!p)return;
   var rec=dailyEnsure(p.id,DR.date);
   if(kind==='work')rec.work.push({id:uid('w'),phase:PHASES[0],text:''});
-  else if(kind==='mats')rec.mats.push({id:uid('m'),name:'',qty:'',amount:0});
+  else if(kind==='mats')rec.mats.push({id:uid('m'),name:'',qty:'',qb:'',qs:'',amount:0});
   else rec.lab.push({id:uid('l'),name:'',trade:'',wage:0});
   save();render(false);
   var sel=kind==='work'?'input[data-dk="work"]':(kind==='mats'?'input[data-dk="matname"]':'input[data-dk="labname"]');
@@ -2707,17 +2720,20 @@ function tabDaily(p){
   else{
     h+='<datalist id="dl-mats">'+pricesOf(p.id).map(function(x){return '<option value="'+esc(x.name)+'">'}).join('')+'</datalist>';
     h+='<div class="card tight">'+rec.mats.map(function(x){
-      var prX=priceOf(p.id,x.name),uCh=matUnitChoices(prX),uNow=String(x.u||'').trim()||(uCh[0]||'');
+      var prX=priceOf(p.id,x.name),hasSub=matHasSub(prX);
+      var qtyHTML=hasSub
+        ? '<input class="dqty" data-dk="matqb" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.qb)||'')+'" placeholder="'+esc(prX.unit||'طن')+'">'+
+          '<input class="dqty" data-dk="matqs" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.qs)||'')+'" placeholder="'+esc(prX.sub)+'">'
+        : '<input class="dqty" data-dk="matqty" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.qty||'')+'" placeholder="الكمية'+(prX&&prX.unit?' — '+esc(prX.unit):'')+'">';
       return '<div class="ditem"><input class="din" list="dl-mats" data-dk="matname" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.name||'')+'" placeholder="المادة — مثال: أسمنت">'+
-        '<div class="dsub">'+(uCh.length>1?'<select class="dsel" style="max-width:96px;flex:none" data-dk="matunit" data-did="'+esc(x.id)+'">'+uCh.map(function(u){return '<option value="'+esc(u)+'"'+(u===uNow?' selected':'')+'>'+esc(u)+'</option>'}).join('')+'</select>':'')+
-        '<input class="dqty" data-dk="matqty" data-did="'+esc(x.id)+'" type="text" value="'+esc(x.qty||'')+'" placeholder="الكمية'+(uCh.length?' — '+uCh[0]:'')+'">'+
-        '<input class="dam" data-dk="matamt" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.amount)||'')+'" placeholder="السعر">'+
+        '<div class="dsub">'+qtyHTML+
+        '<input class="dam" style="width:'+(hasSub?'80px':'92px')+'" data-dk="matamt" data-did="'+esc(x.id)+'" type="number" step="any" inputmode="decimal" value="'+(num(x.amount)||'')+'" placeholder="السعر">'+
         '<button class="dx" data-act="daily-del" data-dk="mats" data-id="'+esc(x.id)+'" aria-label="حذف">✕</button></div>'+
         '<div class="tiny muted dcap" data-did="'+esc(x.id)+'">'+dailyCapHTML(p.id,x)+'</div></div>';
     }).join('')+'</div>';
     h+='<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span class="tiny muted">إجمالي المؤن</span><b style="color:var(--amber)" id="dy-mtot">'+money(dailyMatTotal(rec))+'</b></div>';
   }
-  h+='<div class="tiny muted" style="margin:6px 2px 0">الكمية بتتضرب في سعر الوحدة من <button class="linkbtn" style="font-size:11.5px" data-act="go-mats" data-id="'+p.id+'">أسعار الخامات</button> بتاعة المشروع ده. لو المادة مش في القايمة، اكتب السعر بنفسك.</div>';
+  h+='<div class="tiny muted" style="margin:6px 2px 0">الكمية × سعر الوحدة (شراء + تشوين) من <button class="linkbtn" style="font-size:11.5px" data-act="go-mats" data-id="'+p.id+'">أسعار الخامات</button> بتاعة المشروع ده. الأسمنت ليه خانة طن وخانة شيكارة، تقدر تحط في الاتنين. لو المادة مش في القايمة، اكتب السعر بنفسك.</div>';
   /* 3) الأعمال */
   h+='<div class="sec-head"><h2>٣. الأعمال اللي تمت</h2><button class="btn sm" data-act="daily-add-work">+ ضيف سطر</button></div>';
   if(!rec.work.length)h+='<div class="card">'+emptyBox('مفيش سطور','اكتب اللي اتعمل، وكل سطر تحت بنده')+'</div>';
@@ -3417,6 +3433,10 @@ document.addEventListener('click',function(e){
 
 document.addEventListener('change',function(e){
   if(e.target&&e.target.id==='dy-date'){DR.date=e.target.value||todayISO();render(false);return}
+  if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-dk')==='matname'){
+    render(false);
+    return;
+  }
   if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-dk')==='labtrade'){
     var rl=dailyEnsure(DR.pid,DR.date),ll=dailyFind(rl.lab,e.target.getAttribute('data-did'));
     if(ll){ll.trade=String(e.target.value||'');save();dailyRefresh()}
@@ -3457,6 +3477,8 @@ document.addEventListener('input',function(e){
   if(dk==='work'){var w=dailyFind(r.work,did);if(w){w.text=String(t.value||'');save();dailyRefresh()}}
   else if(dk==='matname'){var m=dailyFind(r.mats,did);if(m){m.name=String(t.value||'');m.manual=false;dailyAutoPrice(DR.pid,m,did);save();dailyRefresh()}}
   else if(dk==='matqty'){var mq=dailyFind(r.mats,did);if(mq){mq.qty=String(t.value||'');dailyAutoPrice(DR.pid,mq,did);save();dailyRefresh()}}
+  else if(dk==='matqb'){var mb=dailyFind(r.mats,did);if(mb){mb.qb=num(t.value);dailyAutoPrice(DR.pid,mb,did);save();dailyRefresh()}}
+  else if(dk==='matqs'){var ms=dailyFind(r.mats,did);if(ms){ms.qs=num(t.value);dailyAutoPrice(DR.pid,ms,did);save();dailyRefresh()}}
   else if(dk==='matamt'){var m2=dailyFind(r.mats,did);if(m2){m2.amount=num(t.value);m2.manual=true;save();dailyRefresh()}}
   else if(dk==='labname'){var l1=dailyFind(r.lab,did);if(l1){l1.name=String(t.value||'');save();dailyRefresh()}}
   else if(dk==='labwage'){var l2=dailyFind(r.lab,did);if(l2){l2.wage=num(t.value);save();dailyRefresh()}}
