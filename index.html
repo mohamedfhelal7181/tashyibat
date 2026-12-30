@@ -2571,6 +2571,30 @@ function dailyRefresh(){
     if(mm)caps[i].textContent=capText(DR.pid,mm,grp);
   }
 }
+function addItemLine(grp,name){
+  var p=byId(S.projects,DR.pid);if(!p)return;
+  var rec=dailyEnsure(p.id,DR.date);
+  var arr=dailyArr(rec,grp);
+  var line={id:uid(grp==='thaw'?'t':'m'),name:String(name||''),qty:'',amount:0,manual:false};
+  if(grp!=='thaw'){line.qb='';line.qs=''}
+  arr.push(line);
+  save();closeSheet();render(false);
+  var ins=document.querySelectorAll('input[data-did="'+line.id+'"]');
+  if(ins.length>1){try{ins[1].focus()}catch(e){}}
+}
+function pickItemSheet(pid,grp){
+  var list=pricesOf(pid,grp);
+  var title=(grp==='thaw')?'اختار بند التشوين':'اختار المادة';
+  var body='<div class="tiny muted" style="margin-bottom:8px;line-height:1.9">دوس على اللي دخل النهاردة، وبعدها اكتب الكمية بس. لو الحاجة مش في القايمة، اختار «حاجة مش في القايمة» واكتبها بنفسك.</div>';
+  body+='<div class="card tight">'+list.map(function(x){
+    return '<div class="row" data-act="pick-item" data-grp="'+grp+'" data-id="'+esc(x.name)+'">'+
+      '<div class="row-main"><div class="row-title">'+esc(x.name)+'</div><div class="row-sub">'+esc(priceRowSub(x))+'</div></div>'+
+      '<div class="row-end"><div class="amt">'+(num(x.price)>0?fmt(x.price)+' <small>ج.م</small>':'—')+'</div></div></div>';
+  }).join('')+'</div>';
+  body+='<div style="height:8px"></div>';
+  body+='<button class="btn ghost" data-act="pick-item" data-grp="'+grp+'" data-id="">+ حاجة مش في القايمة</button>';
+  openSheet(title,body,function(){return true},'تمام');
+}
 function dailyAdd(kind){
   var p=byId(S.projects,DR.pid);if(!p)return;
   var rec=dailyEnsure(p.id,DR.date);
@@ -2725,7 +2749,7 @@ function tabDaily(p){
     }).join('')+'</div>';
   }
   /* 2) المؤن */
-  h+='<div class="sec-head"><h2>٢. المؤن اللي دخلت</h2><button class="btn sm" data-act="daily-add-mat">+ ضيف مادة</button></div>';
+  h+='<div class="sec-head"><h2>٢. المؤن اللي دخلت</h2><button class="btn sm" data-act="daily-add-mat">+ ضيف مؤنة</button></div>';
   if(!rec.mats.length)h+='<div class="card">'+emptyBox('مفيش مؤن','سجّل اللي دخل الموقع')+'</div>';
   else h+=grpRowsHTML(p,rec,'mat');
   /* 3) التشوين */
@@ -3328,10 +3352,11 @@ document.addEventListener('click',function(e){
   if(act==='daily-day'){DR.date=dayShift(+t.getAttribute('data-id'));render(false);return}
   if(act==='daily-add-work'){dailyAdd('work');return}
   if(act==='daily-add-lab'){dailyAdd('lab');return}
-  if(act==='daily-add-thaw'){dailyAdd('thaw');return}
+  if(act==='daily-add-thaw'){pickItemSheet(DR.pid,'thaw');return}
   if(act==='add-thaw-price'){priceForm(r.id,null,'thaw');return}
   if(act==='daily-pdf'){printDailyPDF(id);return}
-  if(act==='daily-add-mat'){dailyAdd('mats');return}
+  if(act==='daily-add-mat'){pickItemSheet(DR.pid,'mat');return}
+  if(act==='pick-item'){addItemLine(t.getAttribute('data-grp')||'mat',t.getAttribute('data-id')||'');return}
   if(act==='daily-del'){dailyDel(t.getAttribute('data-dk'),t.getAttribute('data-id'));return}
   if(act==='daily-wa'){dailySend(id);return}
   if(act==='daily-copy'){dailyCopy(id);return}
