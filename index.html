@@ -303,6 +303,8 @@ button,input,select,textarea{font-family:inherit}
 
 /* ===== v13: client link ===== */
 .linkbox{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;font-size:11px;direction:ltr;text-align:left;word-break:break-all;max-height:130px;overflow:auto;color:#334155}
+.callout{background:var(--ambersoft);border:1px solid #f0d7b4;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:12.5px;line-height:1.75;color:#7c4a08}
+.callout b{font-weight:800}
 .items{display:flex;flex-wrap:wrap;gap:6px}
 .item{font-size:11.5px;background:#f4f7f9;border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:#334155}
 .chip.todo{background:#eef2f6;color:#475569;border:1px solid #e2e8f0}
@@ -1880,7 +1882,8 @@ function projById(id){
 }
 function openLinkSheet(url,p){
   var msg='تقرير مشروع '+p.name+' — '+url;
-  var body='<div class="tiny muted">العميل بيفتح نفس التطبيق من اللينك ده، وبيشوف مشروعه بس: المراحل، المنجز، الدفعات، والدفعة الجاية. مفيش أرقام داخلية ولا مشاريع تانية، ومش بيقدر يعدّل حاجة.</div>'+
+  var body='<div class="callout">اللينك ده صورة للحالة دلوقتي، لو غيّرت أي حاجة في المشروع ابعت لينك جديد.</div>'+
+    '<div class="tiny muted">العميل بيفتح نفس التطبيق من اللينك ده، وبيشوف مشروعه بس: المراحل، المنجز، الدفعات، والدفعة الجاية. مفيش أرقام داخلية ولا مشاريع تانية، ومش بيقدر يعدّل حاجة.</div>'+
     '<div class="linkbox" id="clink">'+esc(url)+'</div>'+
     '<div class="tiny muted">طول اللينك '+url.length+' حرف.</div>'+
     '<button class="btn soft" id="clink-copy" type="button">'+IC.copy+' انسخ اللينك</button>';
@@ -2232,6 +2235,7 @@ function viewReport(){
   h+='<button class="btn ghost" data-act="send-wa">'+IC.phone+' أرسل رسالة قصيرة للعميل</button>';
   h+='<div style="height:8px"></div>';
   h+='<button class="btn" data-act="client-link" data-id="'+p.id+'">'+IC.phone+' ابعت لينك للعميل (واتساب)</button>';
+  h+='<div class="tiny muted center" style="margin-top:6px">محتاج صور أو بنود؟ ابعت الملف بدل اللينك.</div>';
   h+='<div style="height:8px"></div>';
   h+='<button class="btn ghost" data-act="client-mode" data-id="'+p.id+'">'+IC.eye+' اعرض للعميل (وضع العميل)</button>';
   h+='<div style="height:8px"></div>';
