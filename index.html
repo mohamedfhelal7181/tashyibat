@@ -404,7 +404,7 @@ function emptyState(){
   return {v:1,projects:[],items:[],tasks:[],payments:[],expenses:[],plans:[],points:[],dues:[],photos:[]};
 }
 
-function seedState(){
+function demoState(){
   var A='p-apt', V='p-villa';
   var s=emptyState();
   s.projects=[
@@ -506,6 +506,25 @@ function seedState(){
 var A={env:null,dek:null,unlocked:false};
 var saveQ=Promise.resolve();
 var enc8=new TextEncoder(), dec8=new TextDecoder();
+
+/* التطبيق بيبدأ فاضي تماماً. المثال بيتحمّل لما هو يطلبه من الإعدادات. */
+function seedState(){return emptyState()}
+function hasDemo(){return (S.projects||[]).some(function(p){return p.demo})}
+function onlyDemo(){var ps=S.projects||[];return ps.length>0&&ps.every(function(p){return p.demo})}
+function loadDemo(){
+  if(hasDemo()){toast('المثال محمّل عندك بالفعل');return}
+  var d=demoState(),tag='-d'+Date.now().toString(36);
+  var map={};
+  d.projects.forEach(function(p){map[p.id]=p.id+tag});
+  d.projects.forEach(function(p){p.id=map[p.id];p.demo=true;S.projects.push(p)});
+  ['items','tasks','payments','expenses','plans','points','dues','photos'].forEach(function(k){
+    (d[k]||[]).forEach(function(x){
+      if(map[x.projectId]){x.projectId=map[x.projectId];S[k].push(x)}
+    });
+  });
+  save();render(false);
+  toast('حمّلنا المشروع التجريبي');
+}
 
 function subtleOK(){return !!(window.crypto&&window.crypto.subtle&&window.crypto.getRandomValues)}
 function b64(buf){var u=new Uint8Array(buf),s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -871,7 +890,7 @@ function recoverSubmit(){
 function topbar(title,sub,actions){
   return '<div class="topbar">'+
     (actions&&actions.back?'<button class="icon-btn" data-act="back" aria-label="رجوع">'+IC.back+'</button>':'')+
-    '<div class="tb-txt"><div class="tb-title">'+esc(title)+'<span class="demo-badge" dir="ltr">Demo</span></div>'+(sub?'<div class="tb-sub">'+esc(sub)+'</div>':'')+'</div>'+
+    '<div class="tb-txt"><div class="tb-title">'+esc(title)+(hasDemo()?'<span class="demo-badge" dir="ltr">Demo</span>':'')+'</div>'+(sub?'<div class="tb-sub">'+esc(sub)+'</div>':'')+'</div>'+
     (actions&&actions.right?actions.right:'')+
   '</div>';
 }
@@ -1360,7 +1379,17 @@ function viewProjects(){
   h+='<main class="main">';
   if(!S.projects.length){
     h+='<div class="card">'+emptyBox('مفيش مشاريع لسه','اضغط + وابدأ أول مشروع')+'</div>';
+    h+='<div class="card" style="text-align:center"><div class="tiny muted" style="margin-bottom:9px">عايز تشوف شكل التطبيق بمشروع جاهز الأول؟</div>'+
+       '<button class="btn soft" data-act="load-demo">'+IC.dl+' شوف المشروع التجريبي</button></div>';
   }else{
+    if(onlyDemo()){
+      h+='<div class="card" style="background:#fffbeb;border-color:#fde68a">'+
+         '<div style="font-weight:700;color:#92400e">النسخة الجديدة بتبدأ فاضية</div>'+
+         '<div class="tiny" style="color:#92400e;margin-top:4px">اللي عندك ده مشروع تجريبي مش شغل حقيقي. امسحه وابدأ شغلك من الأول، أو سيبه لو عايز تشوف الشكل.</div>'+
+         '<div style="display:flex;gap:8px;margin-top:10px">'+
+         '<button class="btn" style="flex:1" data-act="wipe-demo">'+IC.trash+' امسح المثال وابدأ</button>'+
+         '</div></div>';
+    }
     h+=S.projects.map(function(p){
       var c=contractOf(p.id),paid=paidOf(p.id),cost=costOf(p.id),prof=c-cost;
       return '<div class="card pcard" data-act="open-project" data-id="'+p.id+'">'+
@@ -2267,8 +2296,10 @@ function viewSettings(){
   h+='<label class="btn ghost" for="import-file">'+IC.up+' استيراد نسخة احتياطية</label>';
   h+='<input id="import-file" type="file" accept=".json,application/json" style="display:none">';
   h+='<div class="tiny muted center" style="margin-top:8px">الاستيراد بيستبدل كل البيانات الحالية باللي في الملف</div>';
-  h+='<div class="sec-head"><h2>بيانات المثال</h2><span class="sh-sub">'+demoCount+' مشروع</span></div>';
-  h+='<button class="btn danger" data-act="wipe-demo">'+IC.trash+' امسح بيانات المثال</button>';
+  h+='<div class="sec-head"><h2>بيانات المثال</h2><span class="sh-sub">'+(demoCount?demoCount+' مشروع':'مش محمّل')+'</span></div>';
+  h+='<div class="tiny muted" style="margin:0 2px 8px">التطبيق بيبدأ فاضي. المثال مشروع جاهز تقدر تشوف بيه شكل الشغل، وتشيله في أي وقت من غير ما يأثر على شغلك.</div>';
+  h+='<button class="btn soft" data-act="load-demo">'+IC.dl+' حمّل المشروع التجريبي</button>';
+  if(demoCount)h+='<div style="height:8px"></div><button class="btn danger" data-act="wipe-demo">'+IC.trash+' امسح بيانات المثال</button>';
   h+='<div style="height:9px"></div>';
   h+='<button class="btn danger" data-act="wipe-all">'+IC.trash+' امسح كل البيانات</button>';
   h+='<div class="sec-head"><h2>إزاي تستخدمه</h2></div>';
@@ -2784,6 +2815,7 @@ document.addEventListener('click',function(e){
   }
   if(act==='send-wa'){sendWhatsApp(byId(S.projects,reportPid));return}
   if(act==='client-link'){var _p=projById(id||reportPid);if(!_p){toast('اختار مشروع الأول');return}toast('بنجهّز اللينك…');clientLink(_p).then(function(u){openLinkSheet(u,_p)}).catch(function(){toast('مش قادر أجهّز اللينك')});return}
+  if(act==='load-demo'){loadDemo();return}
   if(act==='client-mode'){closeSheet();go('#/client/'+(id||reportPid));return}
   if(act==='client-pdf'){printClientPDF(byId(S.projects,id||reportPid));return}
   if(act==='download-app'){downloadApp();return}
